@@ -33,6 +33,7 @@
   let hintText = '';
   let hintTone = '';
   let hintHoldUntil = 0;
+  let compactMode = false;
 
   const analysisCanvas = document.createElement('canvas');
   const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
@@ -94,9 +95,15 @@
     hintText = text;
     hintTone = tone || '';
     hintHoldUntil = holdMs ? Date.now() + holdMs : 0;
-    if (!els.scanHint) return;
-    els.scanHint.textContent = text;
-    els.scanHint.className = 'ws-hint' + (hintTone ? ' is-' + hintTone : '');
+    if (els.scanHint) {
+      els.scanHint.textContent = text;
+      els.scanHint.className = 'ws-hint' + (hintTone ? ' is-' + hintTone : '');
+    }
+    if (els.compactHint) {
+      els.compactHint.textContent = text;
+      els.compactHint.className = 'ws-hint' + (hintTone ? ' is-' + hintTone : '');
+      els.compactHint.hidden = !text;
+    }
   }
 
   function showHintIfFree(text, tone) {
@@ -121,12 +128,21 @@
     els.roiInfo.textContent = '当前分析区域：' + (isFullRoi()
       ? '整帧'
       : Math.round(roi.w * 100) + '% × ' + Math.round(roi.h * 100) + '%（已框选）');
+    if (els.compactStopBtn) els.compactStopBtn.disabled = !streaming;
+    if (els.compactState) {
+      els.compactState.textContent = streaming ? '共享中 · 自动记录继续运行' : '未开始共享';
+      els.compactState.className = 'ws-compact-state' + (streaming ? ' is-live' : '');
+    }
   }
 
   function renderGrid() {
     const count = recordedCount();
     els.progressBadge.textContent = count + ' / ' + GRID_COUNT;
     els.progressBadge.className = 'ws-badge' + (count === GRID_COUNT ? ' is-ok' : '');
+    if (els.compactProgress) {
+      els.compactProgress.textContent = count + ' / ' + GRID_COUNT;
+      els.compactProgress.className = 'ws-badge' + (count === GRID_COUNT ? ' is-ok' : '');
+    }
     els.completeBanner.hidden = count !== GRID_COUNT;
     els.completeBanner.textContent = count === GRID_COUNT
       ? '16 格明图已生成：位置与原暗格一一对应，第 1 格即原第 1 格，以此类推，找到相同图案即可配对。'
@@ -536,6 +552,24 @@
     toast('已重置本局');
   }
 
+  function setCompactMode(next) {
+    compactMode = !!next;
+    if (els.appRoot) els.appRoot.classList.toggle('is-compact', compactMode);
+    if (els.compactBar) els.compactBar.hidden = !compactMode;
+    if (compactMode) {
+      if (roiMode) {
+        roiMode = false;
+        releaseDrag();
+        updateControls();
+      }
+      showHint(streaming
+        ? '精简模式：只保留 16 格明图，自动记录继续运行；需要框选牌面或点击格子手动记录时点「恢复完整界面」。'
+        : '精简模式：只显示 16 格明图；开始共享请点「恢复完整界面」。', '');
+      return;
+    }
+    showHint(streaming ? '已恢复完整界面，可继续框选牌面或点击画面格子手动记录。' : '已恢复完整界面。', '');
+  }
+
   function stopShare() {
     const hadStream = !!stream || streaming;
     streaming = false;
@@ -660,6 +694,15 @@
 
   function init() {
     els = {
+      appRoot: typeof document.querySelector === 'function' ? document.querySelector('.ws-app') : null,
+      compactBar: document.getElementById('compactBar'),
+      compactProgress: document.getElementById('compactProgress'),
+      compactState: document.getElementById('compactState'),
+      compactHint: document.getElementById('compactHint'),
+      compactBtn: document.getElementById('compactBtn'),
+      expandBtn: document.getElementById('expandBtn'),
+      compactStopBtn: document.getElementById('compactStopBtn'),
+      compactResetBtn: document.getElementById('compactResetBtn'),
       startBtn: document.getElementById('startBtn'),
       stopBtn: document.getElementById('stopBtn'),
       roiBtn: document.getElementById('roiBtn'),
@@ -699,6 +742,10 @@
     els.roiBtn.addEventListener('click', toggleRoiMode);
     els.roiResetBtn.addEventListener('click', resetRoi);
     els.resetBtn.addEventListener('click', onResetTap);
+    if (els.compactBtn) els.compactBtn.addEventListener('click', function () { setCompactMode(true); });
+    if (els.expandBtn) els.expandBtn.addEventListener('click', function () { setCompactMode(false); });
+    if (els.compactStopBtn) els.compactStopBtn.addEventListener('click', stopShare);
+    if (els.compactResetBtn) els.compactResetBtn.addEventListener('click', onResetTap);
     els.viewCanvas.addEventListener('click', onViewClick);
     els.viewCanvas.addEventListener('pointerdown', onPointerDown);
     els.viewCanvas.addEventListener('pointermove', onPointerMove);

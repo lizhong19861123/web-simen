@@ -13,6 +13,20 @@
       <div class="ws-subtitle">共享屏幕画面 · 自动定位 4×4 牌面 · 自动或手动记录翻开图案 · 生成位置一一对应的 16 格明图</div>
     </header>
 
+    <div id="compactBar" class="ws-compact-bar" hidden>
+      <div class="ws-compact-head">
+        <div class="ws-compact-title">16 格明图</div>
+        <span id="compactProgress" class="ws-badge">0 / 16</span>
+      </div>
+      <div class="ws-toolbar ws-compact-toolbar">
+        <button id="expandBtn" class="ws-btn primary" type="button">恢复完整界面</button>
+        <button id="compactStopBtn" class="ws-btn" type="button" disabled>停止共享</button>
+        <button id="compactResetBtn" class="ws-btn danger-light" type="button">重置本局</button>
+      </div>
+      <div id="compactState" class="ws-compact-state">未开始共享</div>
+      <div id="compactHint" class="ws-hint" hidden></div>
+    </div>
+
     <main class="ws-main">
       <section class="ws-notice">
         <div class="ws-notice-title">仅作画面识别与图案记录，请自行操作，风险自负</div>
@@ -31,6 +45,7 @@
             <button id="stopBtn" class="ws-btn" type="button" disabled>停止共享</button>
             <button id="roiBtn" class="ws-btn" type="button" disabled>框选牌面区域</button>
             <button id="roiResetBtn" class="ws-btn" type="button" disabled>恢复整帧</button>
+            <button id="compactBtn" class="ws-btn" type="button">精简模式（只看明图）</button>
           </div>
 
           <div id="errorBox" class="ws-error" hidden></div>

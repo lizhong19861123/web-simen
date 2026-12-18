@@ -386,6 +386,74 @@ html, body {
   line-height: 1.5;
 }
 
+.ws-compact-bar {
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 10px 10px 0;
+}
+
+.ws-compact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ws-compact-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.ws-compact-toolbar {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.ws-compact-state {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ws-compact-state.is-live {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.ws-app.is-compact {
+  max-width: 430px;
+  margin: 0 auto;
+}
+
+.ws-app.is-compact .ws-header,
+.ws-app.is-compact .ws-notice,
+.ws-app.is-compact .ws-stage-panel,
+.ws-app.is-compact .ws-guide {
+  display: none;
+}
+
+.ws-app.is-compact .ws-main {
+  max-width: none;
+  padding: 10px 10px 20px;
+}
+
+.ws-app.is-compact .ws-layout {
+  display: block;
+}
+
+.ws-app.is-compact .ws-side > .ws-panel {
+  padding: 12px;
+}
+
+.ws-app.is-compact .ws-side .ws-panel-head,
+.ws-app.is-compact .ws-grid-foot {
+  display: none;
+}
+
+.ws-app.is-compact .ws-grid {
+  gap: 6px;
+}
+
 .ws-guide ol {
   margin: 12px 0 0;
   padding-left: 20px;
