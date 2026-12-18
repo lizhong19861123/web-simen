@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>四门辅助器（电脑版）</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ws-app">
+    <header class="ws-header">
+      <div class="ws-title">四门辅助器 <span class="ws-title-tag">电脑浏览器版</span></div>
+      <div class="ws-subtitle">共享屏幕画面 · 自动定位 4×4 牌面 · 自动或手动记录翻开图案 · 生成位置一一对应的 16 格明图</div>
+    </header>
+
+    <main class="ws-main">
+      <section class="ws-notice">
+        <div class="ws-notice-title">仅作画面识别与图案记录，请自行操作，风险自负</div>
+        <div class="ws-notice-text">本工具只在当前浏览器本地读取你选择共享的屏幕画面并识别 4×4 牌面，不上传截图、不读取游戏数据、不提供自动点击、自动提交或任何游戏内注入。推荐共享游戏窗口，窗口化或无边框模式可减少画面遮挡。</div>
+      </section>
+
+      <div class="ws-layout">
+        <section class="ws-panel ws-stage-panel">
+          <div class="ws-panel-head">
+            <h2>共享屏幕画面</h2>
+            <span id="streamState" class="ws-badge">未开始</span>
+          </div>
+
+          <div class="ws-toolbar">
+            <button id="startBtn" class="ws-btn primary" type="button">开始共享屏幕</button>
+            <button id="stopBtn" class="ws-btn" type="button" disabled>停止共享</button>
+            <button id="roiBtn" class="ws-btn" type="button" disabled>框选牌面区域</button>
+            <button id="roiResetBtn" class="ws-btn" type="button" disabled>恢复整帧</button>
+          </div>
+
+          <div id="errorBox" class="ws-error" hidden></div>
+
+          <div id="stageWrap" class="ws-stage">
+            <video id="sourceVideo" class="ws-video" playsinline muted></video>
+            <canvas id="viewCanvas" class="ws-canvas" hidden></canvas>
+            <div id="stagePlaceholder" class="ws-placeholder">
+              <div class="ws-placeholder-title">点击「开始共享屏幕」</div>
+              <div class="ws-placeholder-text">在浏览器弹窗中选择正在运行四门的游戏窗口（推荐），并允许共享。屏幕共享需要 Chrome / Edge，并通过 HTTPS 或 localhost 打开本页面。</div>
+            </div>
+          </div>
+
+          <div id="scanHint" class="ws-hint">尚未开始共享。共享后请让完整 4×4 牌面进入画面；若画面中还有其他金色或米色界面，请框选牌面区域。</div>
+          <div id="roiInfo" class="ws-roi-info">当前分析区域：整帧</div>
+        </section>
+
+        <aside class="ws-side">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>16 格明图</h2>
+              <span id="progressBadge" class="ws-badge">0 / 16</span>
+            </div>
+            <div id="completeBanner" class="ws-complete" hidden></div>
+            <div id="revealGrid" class="ws-grid"></div>
+            <div class="ws-grid-foot">
+              <span class="ws-grid-hint">按牌面行从左到右编号 1-16，位置与原暗格一一对应。</span>
+              <button id="resetBtn" class="ws-btn danger-light" type="button">重置本局</button>
+            </div>
+          </section>
+
+          <section class="ws-panel ws-guide">
+            <h2>使用说明</h2>
+            <ol>
+              <li>点击「开始共享屏幕」，选择游戏窗口（推荐窗口共享，整屏共享也可以）。</li>
+              <li>让完整的 4×4 牌面进入共享画面；如果画面中还有背包、人物面板等其他金色或米色区域，点「框选牌面区域」后在画面上拖拽，只框住 4×4 牌面。点「恢复整帧」可还原。</li>
+              <li>定位成功后，画面上会叠加 1-16 的格子框。游戏里每翻开一格，保持约 0.2 秒就会自动裁切并记录到对应编号格子；已记录的格子不会被自动覆盖。</li>
+              <li>自动识别受反光、遮挡或快速翻回影响漏记时，直接点击画面里对应的格子即可手动记录或覆盖。</li>
+              <li>16 格全部记录后自动生成位置对应的 16 格明图；点「重置本局」清空图案继续下一局。</li>
+            </ol>
+            <div class="ws-guide-note">所有画面处理都在浏览器本机完成，不会上传到服务器；游戏内操作请自行进行。</div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div id="toast" class="ws-toast" hidden></div>
+  </div>
+
+  <script src="simen-scan.js"></script>
+  <script src="simen-app.js"></script>
+</body>
+</html>
