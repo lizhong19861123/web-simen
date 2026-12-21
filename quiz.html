@@ -19,6 +19,19 @@
       <div class="ws-subtitle">共享屏幕画面 · 浏览器本机 OCR 识别题目与选项 · 匹配本地题库展示答案</div>
     </header>
 
+    <div id="compactBar" class="ws-compact-bar qz-compact-bar" hidden>
+      <div class="ws-compact-head">
+        <div class="ws-compact-title">答题辅助 · 精简</div>
+        <span id="compactState" class="ws-badge">未开始</span>
+      </div>
+      <div class="ws-toolbar ws-compact-toolbar">
+        <button id="expandBtn" class="ws-btn primary" type="button">恢复完整界面</button>
+        <button id="compactPauseBtn" class="ws-btn" type="button" disabled>暂停识别</button>
+        <button id="compactStopBtn" class="ws-btn" type="button" disabled>停止共享</button>
+      </div>
+      <div id="compactHint" class="ws-hint" hidden></div>
+    </div>
+
     <main class="ws-main">
       <section class="ws-notice">
         <div class="ws-notice-title">仅展示答案，请自行判断，风险自负</div>
@@ -44,6 +57,7 @@
             <button id="roiBtn" class="ws-btn" type="button" disabled>框选题目区域</button>
             <button id="roiResetBtn" class="ws-btn" type="button" disabled>恢复整帧</button>
             <button id="pauseBtn" class="ws-btn" type="button" disabled>暂停识别</button>
+            <button id="compactBtn" class="ws-btn" type="button">精简模式（只看题目和答案）</button>
           </div>
 
           <div id="errorBox" class="ws-error" hidden></div>
@@ -85,7 +99,7 @@
             <div class="qz-disclaimer">答案来自本地题库自动匹配，仅供参考；不提供自动点击或自动提交，请在游戏内自行作答、风险自负。</div>
           </section>
 
-          <section class="ws-panel">
+          <section class="ws-panel qz-ocr-panel">
             <div class="ws-panel-head">
               <h2>识别到的文字</h2>
               <span id="scanStats" class="ws-badge">未开始</span>
@@ -102,6 +116,7 @@
               <li>点击「开始共享屏幕」，选择正在运行游戏的窗口（推荐窗口共享；窗口化或无边框模式可减少遮挡），浏览器提示时选择共享。</li>
               <li>共享开始后，点「框选题目区域」，在画面上按住并拖拽，只框住游戏里的答题面板（题干 + 选项）。框得越贴合，识别越快越准；不框选则识别整帧，容易把聊天、角色名等也读入。</li>
               <li>保持答题面板在框内清晰可见，约 1–2 秒后右侧会自动显示题目答案并高亮正确选项；题目刷新后会自动重新识别。</li>
+              <li>框选完成后会自动进入「精简模式」，只显示题目和答案，方便把浏览器窗口缩小后边看边操作游戏；也可手动点「精简模式（只看题目和答案）」进入，点「恢复完整界面」返回框选、暂停或查看识别文字。</li>
               <li>需要临时放着画面点游戏时，可点「暂停识别」保留当前答案，回来点「继续识别」；切出题目后可点「恢复整帧」或重新框选。</li>
               <li>识别基于本地 OCR 和相似度匹配，受文字大小、字体、遮挡影响可能出错；命中但提示「相似度偏低」时请先核对题库题目与识别文字。未收录的题目不会命中，可多等一帧或重新框选。</li>
             </ol>

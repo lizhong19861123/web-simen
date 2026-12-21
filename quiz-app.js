@@ -41,6 +41,8 @@
   let toastTimer = null;
   let readyHintShown = false;
   let scanCount = 0;
+  let compactMode = false;
+  let autoCompactArmed = false;
 
   const analysisCanvas = document.createElement('canvas');
   const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
@@ -77,9 +79,15 @@
   }
 
   function showHint(text, tone) {
-    if (!els.scanHint) return;
-    els.scanHint.textContent = text;
-    els.scanHint.className = 'ws-hint' + (tone ? ' is-' + tone : '');
+    if (els.scanHint) {
+      els.scanHint.textContent = text;
+      els.scanHint.className = 'ws-hint' + (tone ? ' is-' + tone : '');
+    }
+    if (els.compactHint) {
+      els.compactHint.textContent = text;
+      els.compactHint.className = 'ws-hint' + (tone ? ' is-' + tone : '');
+      els.compactHint.hidden = !text;
+    }
   }
 
   function setBadge(node, text, kind) {
@@ -108,6 +116,40 @@
     els.roiInfo.textContent = '当前识别区域：' + (isFullRoi()
       ? '整帧（建议框选题目区域）'
       : Math.round(roi.w * 100) + '% × ' + Math.round(roi.h * 100) + '%（已框选）');
+    if (els.compactState) {
+      els.compactState.textContent = streaming ? (paused ? '已暂停' : '共享中') : '未开始';
+      els.compactState.className = 'ws-badge' + (streaming ? (paused ? ' is-warn' : ' is-live') : '');
+    }
+    if (els.compactPauseBtn) {
+      els.compactPauseBtn.disabled = !streaming;
+      els.compactPauseBtn.textContent = paused ? '继续识别' : '暂停识别';
+      els.compactPauseBtn.classList.toggle('is-active', paused);
+    }
+    if (els.compactStopBtn) els.compactStopBtn.disabled = !streaming;
+  }
+
+  function setCompactMode(next) {
+    const target = !!next;
+    if (compactMode !== target) {
+      compactMode = target;
+      if (els.appRoot) els.appRoot.classList.toggle('is-compact', compactMode);
+      if (els.compactBar) els.compactBar.hidden = !compactMode;
+      if (compactMode && roiMode) {
+        roiMode = false;
+        releaseDrag();
+      }
+      if (!compactMode && streaming) drawView();
+    }
+    updateControls();
+    if (compactMode) {
+      showHint(streaming
+        ? '精简模式：只显示题目与答案，识别继续运行；可点「暂停识别」保留当前答案，点「恢复完整界面」返回框选或查看识别文字。'
+        : '精简模式：只显示题目与答案；需要重新开始共享请点「恢复完整界面」。', '');
+    } else if (streaming) {
+      showHint('已恢复完整界面，可继续框选题目区域、暂停识别或查看识别文字。', '');
+    } else {
+      showHint('已恢复完整界面。', '');
+    }
   }
 
   /* ---------- 答案卡与识别文字展示 ---------- */
@@ -218,6 +260,10 @@
     if (view.hasExplanation && view.explanationText) {
       els.explanationText.textContent = view.explanationText;
       els.explanationBox.hidden = false;
+    }
+    if (streaming && autoCompactArmed) {
+      autoCompactArmed = false;
+      setCompactMode(true);
     }
   }
 
@@ -409,6 +455,8 @@
     showHint('已设定题目区域，只识别框内文字；正在识别，连续两帧稳定后显示答案。', '');
     drawView();
     queueScan(0);
+    autoCompactArmed = false;
+    setCompactMode(true);
   }
 
   function toggleRoiMode() {
@@ -457,7 +505,9 @@
     paused = true;
     updateControls();
     showError('OCR 识别出错：' + ((err && err.message) || '未知错误') + '。可点击「继续识别」重试；若仍失败请刷新页面。');
-    showHint('识别引擎运行出错，已暂停自动识别；当前答案保留。', 'warn');
+    showHint(compactMode
+      ? '识别引擎运行出错，已暂停自动识别；当前答案保留。点「恢复完整界面」查看错误详情。'
+      : '识别引擎运行出错，已暂停自动识别；当前答案保留。', 'warn');
   }
 
   function processRecognition(data, frame, elapsed) {
@@ -534,7 +584,7 @@
   function startPreviewLoop() {
     stopPreviewLoop();
     previewTimer = setInterval(function () {
-      if (streaming) drawView();
+      if (streaming && !compactMode) drawView();
     }, 100);
   }
 
@@ -542,6 +592,7 @@
     const hadStream = !!stream || streaming;
     streaming = false;
     paused = false;
+    autoCompactArmed = false;
     generation += 1;
     stopPreviewLoop();
     if (scanTimer) {
@@ -567,9 +618,15 @@
     renderIdle('等待开始共享屏幕', '共享后框选游戏答题面板，题目与答案会显示在这里');
     updateControls();
     if (hadStream) {
-      showHint(reason === 'ended'
-        ? '屏幕共享已结束（浏览器或系统停止了共享）。重新点击「开始共享屏幕」可继续识别。'
-        : '屏幕共享已停止。重新点击「开始共享屏幕」可继续识别。', '');
+      if (compactMode) {
+        showHint(reason === 'ended'
+          ? '屏幕共享已结束（浏览器或系统停止了共享）。点「恢复完整界面」可重新开始共享。'
+          : '屏幕共享已停止。点「恢复完整界面」可重新开始共享。', '');
+      } else {
+        showHint(reason === 'ended'
+          ? '屏幕共享已结束（浏览器或系统停止了共享）。重新点击「开始共享屏幕」可继续识别。'
+          : '屏幕共享已停止。重新点击「开始共享屏幕」可继续识别。', '');
+      }
     }
   }
 
@@ -654,6 +711,7 @@
     }
     streaming = true;
     paused = false;
+    autoCompactArmed = true;
     roi = { x: 0, y: 0, w: 1, h: 1 };
     roiMode = false;
     releaseDrag();
@@ -779,6 +837,14 @@
 
   function init() {
     els = {
+      appRoot: document.querySelector('.ws-app'),
+      compactBar: document.getElementById('compactBar'),
+      compactState: document.getElementById('compactState'),
+      compactHint: document.getElementById('compactHint'),
+      compactBtn: document.getElementById('compactBtn'),
+      expandBtn: document.getElementById('expandBtn'),
+      compactPauseBtn: document.getElementById('compactPauseBtn'),
+      compactStopBtn: document.getElementById('compactStopBtn'),
       startBtn: document.getElementById('startBtn'),
       stopBtn: document.getElementById('stopBtn'),
       roiBtn: document.getElementById('roiBtn'),
@@ -836,6 +902,16 @@
     els.roiBtn.addEventListener('click', toggleRoiMode);
     els.roiResetBtn.addEventListener('click', resetRoi);
     els.pauseBtn.addEventListener('click', togglePause);
+    els.compactBtn.addEventListener('click', function () {
+      autoCompactArmed = false;
+      setCompactMode(true);
+    });
+    els.expandBtn.addEventListener('click', function () {
+      autoCompactArmed = false;
+      setCompactMode(false);
+    });
+    els.compactPauseBtn.addEventListener('click', togglePause);
+    els.compactStopBtn.addEventListener('click', function () { stopShare('user'); });
     els.viewCanvas.addEventListener('pointerdown', onPointerDown);
     els.viewCanvas.addEventListener('pointermove', onPointerMove);
     els.viewCanvas.addEventListener('pointerup', onPointerUp);

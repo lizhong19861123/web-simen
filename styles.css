@@ -765,3 +765,35 @@ html, body {
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* 答题页精简模式：只保留题目与答案，方便缩小窗口边看边操作游戏 */
+
+.ws-app.is-compact .qz-engine-bar,
+.ws-app.is-compact .qz-ocr-panel {
+  display: none;
+}
+
+.ws-app.is-compact .qz-answer-box {
+  padding: 14px 16px;
+}
+
+.ws-app.is-compact .qz-answer-box.is-match .qz-answer-sub,
+.ws-app.is-compact .qz-answer-meta,
+.ws-app.is-compact .qz-options,
+.ws-app.is-compact .qz-explanation,
+.ws-app.is-compact .qz-disclaimer {
+  display: none;
+}
+
+.ws-app.is-compact .qz-answer-box.is-match .qz-answer-main {
+  font-size: 26px;
+}
+
+.ws-app.is-compact .qz-question-box {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.qz-compact-bar .ws-compact-head {
+  padding: 0 2px;
+}
