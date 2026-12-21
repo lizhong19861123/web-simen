@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>答题辅助器（电脑版）</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ws-app qz-app">
+    <header class="ws-header">
+      <div class="ws-header-top">
+        <div class="ws-title">答题辅助器 <span class="ws-title-tag">电脑浏览器版</span></div>
+        <nav class="ws-nav" aria-label="功能切换">
+          <a href="index.html">四门辅助</a>
+          <a class="is-current" href="quiz.html">答题辅助</a>
+        </nav>
+      </div>
+      <div class="ws-subtitle">共享屏幕画面 · 浏览器本机 OCR 识别题目与选项 · 匹配本地题库展示答案</div>
+    </header>
+
+    <main class="ws-main">
+      <section class="ws-notice">
+        <div class="ws-notice-title">仅展示答案，请自行判断，风险自负</div>
+        <div class="ws-notice-text">本工具只在你主动共享的屏幕画面中识别题目文字并展示参考答案，所有画面处理都在电脑浏览器本机完成，不上传截图、不读取游戏数据、不消耗 AI 额度，不提供自动点击、自动提交或任何游戏内注入。</div>
+      </section>
+
+      <div class="qz-engine-bar">
+        <span id="bankBadge" class="ws-badge">本地题库加载中…</span>
+        <span id="ocrBadge" class="ws-badge">OCR 引擎加载中…</span>
+        <span class="qz-engine-tip">首次加载约需几秒；全部在本机完成，无需登录。</span>
+      </div>
+
+      <div class="ws-layout">
+        <section class="ws-panel ws-stage-panel">
+          <div class="ws-panel-head">
+            <h2>共享屏幕画面</h2>
+            <span id="streamState" class="ws-badge">未开始</span>
+          </div>
+
+          <div class="ws-toolbar">
+            <button id="startBtn" class="ws-btn primary" type="button" disabled>开始共享屏幕</button>
+            <button id="stopBtn" class="ws-btn" type="button" disabled>停止共享</button>
+            <button id="roiBtn" class="ws-btn" type="button" disabled>框选题目区域</button>
+            <button id="roiResetBtn" class="ws-btn" type="button" disabled>恢复整帧</button>
+            <button id="pauseBtn" class="ws-btn" type="button" disabled>暂停识别</button>
+          </div>
+
+          <div id="errorBox" class="ws-error" hidden></div>
+
+          <div id="stageWrap" class="ws-stage">
+            <video id="sourceVideo" class="ws-video" playsinline muted></video>
+            <canvas id="viewCanvas" class="ws-canvas" hidden></canvas>
+            <div id="stagePlaceholder" class="ws-placeholder">
+              <div class="ws-placeholder-title">点击「开始共享屏幕」</div>
+              <div class="ws-placeholder-text">在浏览器弹窗中选择正在运行游戏的窗口（推荐窗口共享），并允许共享。屏幕共享需要 Chrome / Edge，并通过 HTTPS 或 localhost 打开本页面。</div>
+            </div>
+          </div>
+
+          <div id="scanHint" class="ws-hint">正在加载本地题库与 OCR 引擎，加载完成后即可开始共享屏幕。</div>
+          <div id="roiInfo" class="ws-roi-info">当前识别区域：整帧（建议框选题目区域）</div>
+        </section>
+
+        <aside class="ws-side">
+          <section class="ws-panel qz-answer-panel">
+            <div class="ws-panel-head">
+              <h2>识别答案</h2>
+              <span id="answerBadge" class="ws-badge">等待共享</span>
+            </div>
+            <div id="answerBox" class="qz-answer-box is-idle">
+              <div id="answerMain" class="qz-answer-main">等待开始共享屏幕</div>
+              <div id="answerSub" class="qz-answer-sub">共享后框选游戏答题面板，题目与答案会显示在这里</div>
+            </div>
+            <div id="answerWarn" class="qz-answer-warn" hidden></div>
+            <div id="answerMeta" class="qz-answer-meta" hidden></div>
+            <div id="questionBox" class="qz-question-box" hidden>
+              <div class="qz-sub-label">题库题目</div>
+              <div id="questionText" class="qz-question-text"></div>
+            </div>
+            <div id="optionsBox" class="qz-options" hidden></div>
+            <div id="explanationBox" class="qz-explanation" hidden>
+              <div class="qz-sub-label">题库解析</div>
+              <div id="explanationText" class="qz-explanation-text"></div>
+            </div>
+            <div class="qz-disclaimer">答案来自本地题库自动匹配，仅供参考；不提供自动点击或自动提交，请在游戏内自行作答、风险自负。</div>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>识别到的文字</h2>
+              <span id="scanStats" class="ws-badge">未开始</span>
+            </div>
+            <pre id="ocrText" class="qz-ocr-text">尚未识别</pre>
+            <div id="noiseNote" class="qz-noise-note" hidden></div>
+            <div class="qz-ocr-foot">文字只在本机浏览器处理，用于核对是否框准；若识别文字缺字错字，请缩小框选范围或重新框选答题面板（题目与选项）。</div>
+          </section>
+
+          <section class="ws-panel ws-guide">
+            <h2>使用说明</h2>
+            <ol>
+              <li>等待上方「本地题库 9008 题」和「OCR 就绪」两个标记出现（首次加载约几秒）。</li>
+              <li>点击「开始共享屏幕」，选择正在运行游戏的窗口（推荐窗口共享；窗口化或无边框模式可减少遮挡），浏览器提示时选择共享。</li>
+              <li>共享开始后，点「框选题目区域」，在画面上按住并拖拽，只框住游戏里的答题面板（题干 + 选项）。框得越贴合，识别越快越准；不框选则识别整帧，容易把聊天、角色名等也读入。</li>
+              <li>保持答题面板在框内清晰可见，约 1–2 秒后右侧会自动显示题目答案并高亮正确选项；题目刷新后会自动重新识别。</li>
+              <li>需要临时放着画面点游戏时，可点「暂停识别」保留当前答案，回来点「继续识别」；切出题目后可点「恢复整帧」或重新框选。</li>
+              <li>识别基于本地 OCR 和相似度匹配，受文字大小、字体、遮挡影响可能出错；命中但提示「相似度偏低」时请先核对题库题目与识别文字。未收录的题目不会命中，可多等一帧或重新框选。</li>
+            </ol>
+            <div class="ws-guide-note">所有画面处理都在浏览器本机完成，不上传截图、不读取游戏数据、不消耗 AI 额度；本页面只做识别与展示，不提供自动点击、自动提交或任何游戏内注入。</div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div id="toast" class="ws-toast" hidden></div>
+  </div>
+
+  <script src="tesseract.min.js"></script>
+  <script src="quiz-web.js"></script>
+  <script src="quiz-bank.js"></script>
+  <script src="quiz-app.js"></script>
+</body>
+</html>
