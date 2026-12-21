@@ -43,6 +43,7 @@
   let scanCount = 0;
   let compactMode = false;
   let autoCompactArmed = false;
+  let pipWin = null;
 
   const analysisCanvas = document.createElement('canvas');
   const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
@@ -143,13 +144,117 @@
     updateControls();
     if (compactMode) {
       showHint(streaming
-        ? '精简模式：只显示题目与答案，识别继续运行；可点「暂停识别」保留当前答案，点「恢复完整界面」返回框选或查看识别文字。'
+        ? '精简模式：只显示题目与答案，识别继续运行；点「浮窗置顶」可让答案小窗始终显示在游戏上方，点「恢复完整界面」返回框选。'
         : '精简模式：只显示题目与答案；需要重新开始共享请点「恢复完整界面」。', '');
     } else if (streaming) {
       showHint('已恢复完整界面，可继续框选题目区域、暂停识别或查看识别文字。', '');
     } else {
       showHint('已恢复完整界面。', '');
     }
+  }
+
+  function updatePipButton() {
+    if (!els.pipBtn) return;
+    const active = !!(pipWin && !pipWin.closed);
+    els.pipBtn.textContent = active ? '关闭浮窗' : '浮窗置顶';
+    els.pipBtn.classList.toggle('is-active', active);
+  }
+
+  function setupPipWindow(w) {
+    const doc = w.document;
+    doc.title = '答题辅助 · 浮窗';
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    try { link.href = new URL('styles.css', location.href).href; } catch (e) { link.href = 'styles.css'; }
+    doc.head.appendChild(link);
+    if (!doc.body) doc.documentElement.appendChild(doc.createElement('body'));
+    doc.body.className = 'pip-body';
+    doc.body.textContent = '';
+    const head = doc.createElement('div');
+    head.className = 'pip-head';
+    const title = doc.createElement('span');
+    title.className = 'pip-title';
+    title.textContent = '答题辅助 · 浮窗';
+    const badge = doc.createElement('span');
+    badge.id = 'pipBadge';
+    badge.className = 'ws-badge';
+    badge.textContent = '等待共享';
+    head.appendChild(title);
+    head.appendChild(badge);
+    const content = doc.createElement('div');
+    content.id = 'pipContent';
+    content.className = 'pip-content';
+    const foot = doc.createElement('div');
+    foot.className = 'pip-foot';
+    foot.textContent = '答案仅供参考，请在游戏内自行作答';
+    doc.body.appendChild(head);
+    doc.body.appendChild(content);
+    doc.body.appendChild(foot);
+    w.addEventListener('pagehide', function () {
+      if (pipWin === w) {
+        pipWin = null;
+        updatePipButton();
+      }
+    });
+  }
+
+  function syncPipView() {
+    if (!pipWin || pipWin.closed) return;
+    let doc;
+    try { doc = pipWin.document; } catch (e) { return; }
+    const content = doc.getElementById('pipContent');
+    if (!content || !els.answerBox) return;
+    const badge = doc.getElementById('pipBadge');
+    if (badge && els.answerBadge) {
+      badge.textContent = els.answerBadge.textContent;
+      badge.className = els.answerBadge.className;
+    }
+    content.textContent = '';
+    const parts = [els.answerBox, els.answerWarn, els.questionBox];
+    for (let i = 0; i < parts.length; i++) {
+      const src = parts[i];
+      if (!src || src.hidden) continue;
+      const copy = doc.importNode(src, true);
+      if (copy.id) copy.removeAttribute('id');
+      content.appendChild(copy);
+    }
+  }
+
+  function openPip(options) {
+    const auto = !!(options && options.auto);
+    if (pipWin && !pipWin.closed) return;
+    const dpip = window.documentPictureInPicture;
+    if (!dpip || typeof dpip.requestWindow !== 'function') {
+      if (auto) return;
+      toast('当前浏览器不支持浮窗置顶，请用最新版 Chrome / Edge');
+      showHint('当前浏览器不支持「浮窗置顶」，请使用最新版 Chrome / Edge（116 以上）；也可以把浏览器窗口拉窄后放在游戏旁边。', 'warn');
+      return;
+    }
+    dpip.requestWindow({ width: 380, height: 320 }).then(function (w) {
+      pipWin = w;
+      setupPipWindow(w);
+      updatePipButton();
+      syncPipView();
+      showHint('已打开置顶浮窗：把浮窗拖到屏幕右下角即可边看边答；主页面保持打开会继续识别并更新浮窗。', '');
+    }).catch(function (err) {
+      if (auto) {
+        showHint('已进入精简模式；未能自动弹出浮窗，请点「浮窗置顶」手动打开。', 'warn');
+        return;
+      }
+      toast('打开浮窗失败，请再点一次「浮窗置顶」');
+      showHint('打开置顶浮窗失败：' + ((err && err.message) || '浏览器未允许') + '。请再点一次「浮窗置顶」重试。', 'warn');
+    });
+  }
+
+  function togglePip() {
+    if (pipWin && !pipWin.closed) {
+      try { pipWin.close(); } catch (e) {}
+      pipWin = null;
+      updatePipButton();
+      showHint('已关闭浮窗。', '');
+      return;
+    }
+    openPip({ auto: false });
   }
 
   /* ---------- 答案卡与识别文字展示 ---------- */
@@ -173,6 +278,7 @@
     els.answerBox.className = 'qz-answer-box is-idle';
     els.answerMain.textContent = title || '等待开始共享屏幕';
     els.answerSub.textContent = sub || '共享后框选游戏答题面板，题目与答案会显示在这里';
+    syncPipView();
   }
 
   function renderPending(res) {
@@ -187,6 +293,7 @@
     } else {
       els.answerSub.textContent = '请把题目与选项完整放在框选区域内，保持画面清晰稳定';
     }
+    syncPipView();
   }
 
   function renderEmpty() {
@@ -195,6 +302,7 @@
     els.answerBox.className = 'qz-answer-box is-empty';
     els.answerMain.textContent = '框选区域内未识别到题目文字';
     els.answerSub.textContent = '请确认共享的是游戏窗口，并把题目与选项完整框在区域内；文字太小或画面发虚时可重新框选更贴合的区域。';
+    syncPipView();
   }
 
   function renderMiss() {
@@ -203,6 +311,7 @@
     els.answerBox.className = 'qz-answer-box is-miss';
     els.answerMain.textContent = '本地题库未匹配到这道题';
     els.answerSub.textContent = '请核对左侧识别到的文字是否包含完整题干与选项、有无缺字错字；题库未收录的题目无法给出答案，可重新框选后多等一帧。';
+    syncPipView();
   }
 
   function renderOptions(options) {
@@ -265,6 +374,7 @@
       autoCompactArmed = false;
       setCompactMode(true);
     }
+    syncPipView();
   }
 
   function applyTrackerResult(res) {
@@ -457,6 +567,7 @@
     queueScan(0);
     autoCompactArmed = false;
     setCompactMode(true);
+    openPip({ auto: true });
   }
 
   function toggleRoiMode() {
@@ -845,6 +956,7 @@
       expandBtn: document.getElementById('expandBtn'),
       compactPauseBtn: document.getElementById('compactPauseBtn'),
       compactStopBtn: document.getElementById('compactStopBtn'),
+      pipBtn: document.getElementById('pipBtn'),
       startBtn: document.getElementById('startBtn'),
       stopBtn: document.getElementById('stopBtn'),
       roiBtn: document.getElementById('roiBtn'),
@@ -912,6 +1024,7 @@
     });
     els.compactPauseBtn.addEventListener('click', togglePause);
     els.compactStopBtn.addEventListener('click', function () { stopShare('user'); });
+    if (els.pipBtn) els.pipBtn.addEventListener('click', togglePip);
     els.viewCanvas.addEventListener('pointerdown', onPointerDown);
     els.viewCanvas.addEventListener('pointermove', onPointerMove);
     els.viewCanvas.addEventListener('pointerup', onPointerUp);

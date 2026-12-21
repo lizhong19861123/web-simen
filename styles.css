@@ -797,3 +797,63 @@ html, body {
 .qz-compact-bar .ws-compact-head {
   padding: 0 2px;
 }
+
+.qz-compact-bar .ws-btn {
+  padding: 8px 12px;
+}
+
+/* 置顶浮窗（Document Picture-in-Picture）只显示题目与答案 */
+
+.pip-body {
+  margin: 0;
+  padding: 10px 12px 12px;
+  overflow: auto;
+  background: var(--bg);
+}
+
+.pip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pip-title {
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pip-content .qz-answer-box {
+  padding: 12px 14px;
+}
+
+.pip-content .qz-answer-box.is-match .qz-answer-sub {
+  display: none;
+}
+
+.pip-content .qz-answer-box.is-match .qz-answer-main {
+  font-size: 26px;
+}
+
+.pip-content .qz-answer-warn {
+  margin-top: 8px;
+}
+
+.pip-content .qz-question-box {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.pip-content .qz-question-text {
+  font-size: 14px;
+}
+
+.pip-foot {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+}

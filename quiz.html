@@ -25,7 +25,8 @@
         <span id="compactState" class="ws-badge">未开始</span>
       </div>
       <div class="ws-toolbar ws-compact-toolbar">
-        <button id="expandBtn" class="ws-btn primary" type="button">恢复完整界面</button>
+        <button id="pipBtn" class="ws-btn primary" type="button">浮窗置顶</button>
+        <button id="expandBtn" class="ws-btn" type="button">恢复完整界面</button>
         <button id="compactPauseBtn" class="ws-btn" type="button" disabled>暂停识别</button>
         <button id="compactStopBtn" class="ws-btn" type="button" disabled>停止共享</button>
       </div>
@@ -117,6 +118,7 @@
               <li>共享开始后，点「框选题目区域」，在画面上按住并拖拽，只框住游戏里的答题面板（题干 + 选项）。框得越贴合，识别越快越准；不框选则识别整帧，容易把聊天、角色名等也读入。</li>
               <li>保持答题面板在框内清晰可见，约 1–2 秒后右侧会自动显示题目答案并高亮正确选项；题目刷新后会自动重新识别。</li>
               <li>框选完成后会自动进入「精简模式」，只显示题目和答案，方便把浏览器窗口缩小后边看边操作游戏；也可手动点「精简模式（只看题目和答案）」进入，点「恢复完整界面」返回框选、暂停或查看识别文字。</li>
+              <li>精简视图里点「浮窗置顶」会弹出始终显示在最上层的小浮窗（框选完成后也会自动尝试弹出），把它拖到屏幕右下角即可边看边答；共享时请选游戏窗口（窗口共享），不要把整个屏幕或浏览器共享进去，避免浮窗被一起识别。主页面保持打开（可放在游戏后面）即可继续识别并更新浮窗。</li>
               <li>需要临时放着画面点游戏时，可点「暂停识别」保留当前答案，回来点「继续识别」；切出题目后可点「恢复整帧」或重新框选。</li>
               <li>识别基于本地 OCR 和相似度匹配，受文字大小、字体、遮挡影响可能出错；命中但提示「相似度偏低」时请先核对题库题目与识别文字。未收录的题目不会命中，可多等一帧或重新框选。</li>
             </ol>
