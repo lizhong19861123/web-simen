@@ -395,7 +395,8 @@
       const name = String(q.name == null ? '' : q.name).trim().slice(0, 20);
       if (!name) continue;
       const itemKey = normalizeKey(name) || name;
-      const dedupeKey = (normalizeKey(q.text) || itemKey) + '#' + itemKey + '#' + price;
+      // 去重键只认归一后的物品与价格：OCR 整行文本偶发多字或错字不能绕过 10 分钟去重
+      const dedupeKey = itemKey + '#' + price;
       if (state.seen[dedupeKey] && ts - state.seen[dedupeKey] < DEDUPE_MS) {
         result.duplicates += 1;
         continue;
