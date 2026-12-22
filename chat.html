@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聊天物价监控（电脑版）</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ws-app">
+    <header class="ws-header">
+      <div class="ws-header-top">
+        <div class="ws-title">聊天物价监控 <span class="ws-title-tag">电脑浏览器版</span></div>
+        <nav class="ws-nav" aria-label="功能切换">
+          <a href="index.html">四门辅助</a>
+          <a href="quiz.html">答题辅助</a>
+          <a class="is-current" href="chat.html">聊天物价</a>
+        </nav>
+      </div>
+      <div class="ws-subtitle">共享游戏窗口 · 本机 OCR 持续识别滚动聊天报价 · 72 小时窗口汇总最低价/最高价 · 汇总可上传云端供小程序同步入库</div>
+    </header>
+
+    <main class="ws-main">
+      <section class="ws-notice">
+        <div class="ws-notice-title">仅识别聊天文字并汇总报价，请自行判断，风险自负</div>
+        <div class="ws-notice-text">本工具只在当前浏览器本机读取你选择共享的屏幕画面并识别聊天区域文字，不上传截图、不读取游戏数据、不提供自动点击、自动提交或任何游戏内注入。只有物品名称与价格汇总会在你配置云同步后上传到你自己的微信云数据库。</div>
+      </section>
+
+      <div class="qz-engine-bar">
+        <span id="knownBadge" class="ws-badge">物价物品表加载中…</span>
+        <span id="ocrBadge" class="ws-badge">OCR 引擎加载中…</span>
+        <span class="qz-engine-tip">首次加载约需几秒；全部识别在本机完成，无需登录。</span>
+      </div>
+
+      <div class="ws-layout">
+        <section class="ws-panel ws-stage-panel">
+          <div class="ws-panel-head">
+            <h2>共享游戏聊天窗口</h2>
+            <span id="streamState" class="ws-badge">未开始</span>
+          </div>
+
+          <div class="ws-toolbar">
+            <button id="startBtn" class="ws-btn primary" type="button" disabled>开始共享屏幕</button>
+            <button id="stopBtn" class="ws-btn" type="button" disabled>停止共享</button>
+            <button id="roiBtn" class="ws-btn" type="button" disabled>框选聊天区域</button>
+            <button id="roiResetBtn" class="ws-btn" type="button" disabled>恢复整帧</button>
+            <button id="pauseBtn" class="ws-btn" type="button" disabled>暂停识别</button>
+          </div>
+
+          <div id="errorBox" class="ws-error" hidden></div>
+
+          <div id="stageWrap" class="ws-stage">
+            <video id="sourceVideo" class="ws-video" playsinline muted></video>
+            <canvas id="viewCanvas" class="ws-canvas" hidden></canvas>
+            <div id="stagePlaceholder" class="ws-placeholder">
+              <div class="ws-placeholder-title">点击「开始共享屏幕」</div>
+              <div class="ws-placeholder-text">在浏览器弹窗中选择正在运行游戏的窗口（推荐窗口共享），并允许共享。屏幕共享需要 Chrome / Edge，并通过 HTTPS 或 localhost 打开本页面。</div>
+            </div>
+          </div>
+
+          <div id="scanHint" class="ws-hint">正在加载物价物品表与 OCR 引擎，加载完成后即可开始共享屏幕。</div>
+          <div id="roiInfo" class="ws-roi-info">当前识别区域：整帧（建议框选聊天区域）</div>
+          <div id="wakeNote" class="ws-roi-info"></div>
+        </section>
+
+        <aside class="ws-side">
+          <section class="ws-panel chat-settings-panel">
+            <div class="ws-panel-head">
+              <h2>监控与云同步设置</h2>
+              <span id="settingsBadge" class="ws-badge">未保存</span>
+            </div>
+            <div class="chat-field">
+              <label for="serverInput">区服名称（必填）</label>
+              <input id="serverInput" class="chat-input" type="text" maxlength="40" placeholder="例如：生日快乐" autocomplete="off">
+            </div>
+            <div class="chat-field">
+              <label for="syncUrlInput">云同步地址（可稍后再填）</label>
+              <input id="syncUrlInput" class="chat-input" type="url" maxlength="300" placeholder="部署 priceChatSync 后粘贴 HTTP 访问地址 https://..." autocomplete="off">
+            </div>
+            <div class="chat-field">
+              <label for="syncTokenInput">同步口令（与云函数环境变量 PRICE_SYNC_TOKEN 一致）</label>
+              <input id="syncTokenInput" class="chat-input" type="password" maxlength="80" placeholder="部署后填写，只保存在本机浏览器" autocomplete="off">
+            </div>
+            <div class="ws-toolbar chat-settings-actions">
+              <button id="saveSettingsBtn" class="ws-btn primary" type="button">保存设置</button>
+              <button id="uploadBtn" class="ws-btn" type="button" disabled>立即上传汇总</button>
+              <button id="resetDataBtn" class="ws-btn danger-light" type="button">清空监控数据</button>
+            </div>
+            <div id="uploadState" class="ws-hint">尚未配置云同步地址/口令，可先本地监控。</div>
+            <div class="ws-guide-note">区服与同步设置只保存在本机浏览器；切换区服会清空旧区服的监控数据。云同步地址与口令需配合已部署的 priceChatSync 云函数，未部署前也可先用本页本地监控。</div>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>72 小时采集汇总</h2>
+              <span id="windowBadge" class="ws-badge">未开始</span>
+            </div>
+            <div class="chat-progress"><div id="windowBar" class="chat-progress-bar"></div></div>
+            <div class="chat-stats">
+              <div class="chat-stat"><span class="chat-stat-label">报价样本</span><span id="statSamples" class="chat-stat-value">0 次</span></div>
+              <div class="chat-stat"><span class="chat-stat-label">已有物品</span><span id="statItems" class="chat-stat-value">0 种</span></div>
+              <div class="chat-stat"><span class="chat-stat-label">新物品候选</span><span id="statCandidates" class="chat-stat-value">0 种</span></div>
+              <div class="chat-stat"><span class="chat-stat-label">采集进度</span><span id="statProgress" class="chat-stat-value">0 小时</span></div>
+            </div>
+            <div id="summaryEmpty" class="chat-empty">尚无报价样本：开始共享并框选聊天区域后，识别到的报价会自动汇总在这里。</div>
+            <div id="summaryList" class="chat-list"></div>
+            <div id="summaryFoot" class="ws-roi-info" hidden></div>
+          </section>
+
+          <section class="ws-panel qz-ocr-panel">
+            <div class="ws-panel-head">
+              <h2>识别到的聊天文字</h2>
+              <span id="scanStats" class="ws-badge">未开始</span>
+            </div>
+            <pre id="ocrText" class="qz-ocr-text">尚未识别</pre>
+            <div id="noiseNote" class="qz-noise-note" hidden></div>
+            <div id="frameQuotes" class="chat-frame-quotes" hidden></div>
+            <div class="qz-ocr-foot">文字只在本机浏览器处理，用于核对框选是否贴合聊天区域；若聊天文字缺字错字，请缩小框选范围只保留聊天面板，或调整游戏内聊天字号/窗口大小。</div>
+          </section>
+
+          <section class="ws-panel ws-guide">
+            <h2>使用说明</h2>
+            <ol>
+              <li>先在上方填写区服名称并点「保存设置」；云同步地址与口令可等云函数部署后再填（部署步骤见下方说明）。</li>
+              <li>等待「物价物品表」和「OCR 就绪」两个标记出现（首次加载约几秒）。</li>
+              <li>点击「开始共享屏幕」，选择正在运行游戏的窗口（推荐窗口共享，窗口化或无边框模式可减少遮挡）。</li>
+              <li>共享开始后点「框选聊天区域」，在画面上拖拽，只框住滚动的聊天/世界频道面板（频道名与聊天文字），不要包含角色、技能栏、答题选项等无关区域；框选越贴合，识别越快越准。</li>
+              <li>识别到的报价会按物品记录最低价、最高价和出现次数；同一行 10 分钟内不重复计数，只保留最近 72 小时的滚动窗口。已有物品名会自动归一（如「高必」→「高级必杀」），物价表没有的名称会先进入「新物品候选」。</li>
+              <li>保持本页面所在浏览器窗口打开运行，可放在游戏窗口后面或旁边，但不要最小化或关闭；电脑不要休眠/睡眠（建议把系统睡眠设为「从不」并保持接通电源）。页面会尝试开启屏幕常亮。</li>
+              <li>采集满 72 小时后，填写了云同步地址与口令的页面会每 15 分钟自动上传一次汇总（也可随时点「立即上传汇总」）。然后在小程序「物价 → 聊天物价同步」里刷新、核对并同步：已有物品按最低价更新，新物品只列出候选，勾选确认后才会新增；同步前会自动备份当前数据。</li>
+              <li>识别基于本地 OCR 与规则解析，聊天滚动速度、字体大小、遮挡可能导致漏识别或误读；汇总仅供报价参考，请核对后再入库。本工具不提供自动交易、自动点击或游戏内注入。</li>
+            </ol>
+            <div class="ws-guide-note">云函数 priceChatSync 部署说明：在微信开发者工具中上传并部署云函数 priceChatSync，在云函数配置里设置环境变量 PRICE_SYNC_TOKEN（自定义一段口令），创建云数据库集合 price_chat_reports，开启云函数 HTTP 访问后把访问地址与同一口令填到上方。未部署前本页仍可正常本地监控。</div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div id="toast" class="ws-toast" hidden></div>
+  </div>
+
+  <script src="tesseract.min.js"></script>
+  <script src="quiz-web.js"></script>
+  <script src="price-chat.js"></script>
+  <script src="chat-app.js"></script>
+</body>
+</html>
