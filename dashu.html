@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>打书模拟器（电脑浏览器版）· 梦幻五开</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="dashu.css">
+</head>
+<body>
+  <div class="ws-app ds-app">
+    <header class="ws-header">
+      <div class="ws-header-top">
+        <div class="ws-title">打书模拟器 <span class="ws-title-tag">电脑浏览器版</span></div>
+        <nav class="ws-nav" aria-label="功能切换">
+          <a href="index.html">四门辅助</a>
+          <a href="quiz.html">答题辅助</a>
+          <a href="chat.html">聊天物价</a>
+          <a class="is-current" href="dashu.html">打书模拟</a>
+        </nav>
+      </div>
+      <div class="ws-subtitle">按雪无（雪吾）一脉玩家口诀模拟打书 · 16 技能上限 · 第一页 3 行 × 4 列共 12 格 · 翻页后第 4 行 4 格</div>
+    </header>
+
+    <main class="ws-main">
+      <section class="ws-notice">
+        <div class="ws-notice-title">玩家经验模拟器，非官方规则，仅供娱乐与学习参考</div>
+        <div class="ws-notice-text">本页把玩家圈流传的雪无打书口诀（技能顺序图、冲突图、前后排、垫书、坑书、见好就收）转成一套本机概率模型：所有命中率与权重都是演示设定，不代表游戏真实概率，也不保证任何结果。纯浏览器本地运行，不连接游戏、不自动点击、不做任何注入。</div>
+      </section>
+
+      <div class="ws-layout ds-layout">
+        <div class="ds-main-col">
+          <section class="ws-panel ds-skill-panel">
+            <div class="ws-panel-head">
+              <h2>召唤兽技能栏</h2>
+              <span id="petSummary" class="ws-badge">0 / 16 技能</span>
+            </div>
+
+            <div class="ds-pet-row">
+              <div class="ds-pet-title">
+                <span id="petName" class="ds-pet-name">16 技能示例</span>
+                <span id="petStateBadge" class="ws-badge is-warn">未全红</span>
+              </div>
+              <div class="ds-pet-actions">
+                <button id="autoStepBtn" class="ws-btn" type="button" title="按雪无流顺序自动选一本兽诀打上">按雪无顺序打一本</button>
+                <button id="undoBtn" class="ws-btn" type="button" disabled>撤销上一步</button>
+                <button id="resetRunBtn" class="ws-btn danger-light" type="button">重置本局</button>
+              </div>
+            </div>
+
+            <div id="conflictBar" class="ds-conflict-bar"></div>
+
+            <div class="ds-grid-wrap">
+              <div id="skillGrid" class="ds-grid" aria-live="polite"></div>
+            </div>
+
+            <div class="ds-pager">
+              <button id="prevPageBtn" class="ws-btn" type="button">上一页</button>
+              <div class="ds-pager-info">
+                <div id="pagerTitle" class="ds-pager-title">第 1 / 2 页</div>
+                <div id="pagerSub" class="ds-pager-sub">第 1–12 格 · 3 行 × 4 列</div>
+              </div>
+              <button id="nextPageBtn" class="ws-btn" type="button">下一页 · 第 4 行</button>
+            </div>
+
+            <div id="resultBanner" class="ds-result" hidden></div>
+          </section>
+
+          <section class="ws-panel ds-book-panel">
+            <div class="ws-panel-head">
+              <h2>选择魔兽要诀（打书）</h2>
+              <span id="bookCountBadge" class="ws-badge">—</span>
+            </div>
+            <div class="ds-book-toolbar">
+              <div id="bookTabs" class="ds-tabs" role="tablist" aria-label="兽诀分类"></div>
+              <input id="bookSearch" class="ds-input ds-book-search" type="text" maxlength="20"
+                placeholder="搜索兽诀名称，如：高强 / 法连 / 飞行" autocomplete="off">
+            </div>
+            <div class="ds-book-tip">带「→ 顶 XX」表示场上存在对应冲突技能，命中冲突时直接顶掉目标；标「慎」的是高风险冲突或特殊绑定风险；灰色「已有」表示当前胚子已经拥有该技能。</div>
+            <div id="bookGrid" class="ds-book-grid"></div>
+          </section>
+        </div>
+
+        <aside class="ws-side">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>胚子与预设</h2>
+              <span class="ws-badge">上限 16 技能</span>
+            </div>
+            <div id="presetList" class="ds-presets"></div>
+            <details id="builderDetails" class="ds-details ds-builder">
+              <summary>自定义胚子（添加 / 移除技能）</summary>
+              <div class="ds-builder-help">点击已选技能可移除；点击下方技能库可添加或移除，最多 16 个。修改胚子会重置本局记录。</div>
+              <div id="builderSelected" class="ds-chips"></div>
+              <div class="ds-builder-toolbar">
+                <input id="builderSearch" class="ds-input" type="text" maxlength="20"
+                  placeholder="搜索技能名，如：须弥 / 连击" autocomplete="off">
+              </div>
+              <div id="builderKinds" class="ds-tabs ds-tabs-sm ds-builder-kinds"></div>
+              <div id="builderPool" class="ds-pool"></div>
+            </details>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>本局统计</h2>
+              <span id="runStateBadge" class="ws-badge">未开始</span>
+            </div>
+            <div class="ds-stats">
+              <div class="ds-stat">
+                <span class="ds-stat-label">已打书</span>
+                <span id="statBooks" class="ds-stat-value">0 本</span>
+              </div>
+              <div class="ds-stat">
+                <span class="ds-stat-label">红书</span>
+                <span id="statRed" class="ds-stat-value">0</span>
+              </div>
+              <div class="ds-stat">
+                <span class="ds-stat-label">蓝书</span>
+                <span id="statBlue" class="ds-stat-value">0</span>
+              </div>
+              <div class="ds-stat">
+                <span class="ds-stat-label">特殊</span>
+                <span id="statSpecial" class="ds-stat-value">0</span>
+              </div>
+            </div>
+            <div id="statNote" class="ws-hint">选择右侧兽诀，或点「按雪无顺序打一本」自动选书。</div>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>批量模拟（不改当前技能栏）</h2>
+              <span class="ws-badge">雪无流自动</span>
+            </div>
+            <div class="ds-batch-controls">
+              <label for="batchTrials">模拟次数</label>
+              <select id="batchTrials" class="ds-select">
+                <option value="50">50 次</option>
+                <option value="200" selected>200 次</option>
+                <option value="500">500 次</option>
+              </select>
+              <button id="batchRunBtn" class="ws-btn primary" type="button">开始模拟</button>
+            </div>
+            <div class="ws-guide-note">自动思路：先按冲突图清掉飞行 / 连击 / 烈火 / 再生等垫书，再按「辅助书 → 核心书」顺序打；特殊技能一掉立即止损。模拟基于当前预设的初始技能，不会改动上方技能栏。</div>
+            <div id="batchResult" class="ds-batch-result"></div>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <h2>本局打书记录</h2>
+              <span id="logCountBadge" class="ws-badge">0 条</span>
+            </div>
+            <div id="logList" class="ds-log-list"></div>
+          </section>
+
+          <section class="ws-panel ws-guide">
+            <h2>模拟规则与参数</h2>
+            <div id="ruleSummary" class="ds-rule-summary"></div>
+            <details class="ds-details">
+              <summary>查看冲突对照与模拟参数</summary>
+              <div id="conflictTable"></div>
+            </details>
+            <div class="ws-guide-note">顺序号说明：高级必杀 1、高级偷袭 27、高级夜战 53、高级吸血 68、高级连击 74 为玩家攻略中的经典位次锚点；其余技能位次为本模拟器按口诀整理的示意位次，仅用于判断前后排、就近和跳位。口诀来源为玩家经验整理，非官方规则；请理性娱乐、自行判断。</div>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <div id="toast" class="ws-toast" hidden></div>
+  </div>
+
+  <script src="dashu-data.js"></script>
+  <script src="dashu.js"></script>
+</body>
+</html>

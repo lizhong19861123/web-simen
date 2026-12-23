@@ -21,6 +21,7 @@
   const QTY_PREFIX_RE = /^\d+(?:\.\d+)?[个颗张本件枚块组套把只条份袋瓶盒粒片卷双顶台部支根串对箱包筒册页头匹尾羽株朵罐桶]/;
   const STOP_ITEM_RE = /^(?:收|卖|出|求|售|甩|收售|收购|出售|甩卖|最高价?|最低价?|高价|低价|大量|长期|无限|便宜|急|自用|代价|速度|有的来?|的来|来|m+|w+|rmb|元|块|梦幻币|游戏币|人民币|菜|币|分|米|微信|支付宝|淘宝|平台|代练|主播|老板|黑人|记者|骗子|勿扰|谢谢|清仓|处理|甩货|退坑|在线|晚上|白天|秒到|担保|交易|线下|线上|私聊|联系|懂的|有的|要的|东西|一起|便宜卖|便宜收|大量收|长期收|长期卖|收菜|出菜|卖菜|收米|出米)$/i;
   const NOISE_PART_RE = /(?:微信|支付宝|淘宝|代练|主播|收菜|出菜|秒到|担保|平台|游戏币|梦幻币|人民币|退坑|线下|线上)/;
+  const CLAUSE_SEP_RE = /[，,；;。、|！!？?]+/;
 
   function toHalfWidth(raw) {
     const s = String(raw == null ? '' : raw);
@@ -105,7 +106,12 @@
       if (!norm || !target) return;
       aliasMap[norm] = target;
     });
-    return { list: list, byNorm: byNorm, aliasMap: aliasMap };
+    const excludedMap = Object.create(null);
+    (Array.isArray(src.excluded) ? src.excluded : []).forEach(function (name) {
+      const norm = normalizeKey(name);
+      if (norm) excludedMap[norm] = true;
+    });
+    return { list: list, byNorm: byNorm, aliasMap: aliasMap, excludedMap: excludedMap };
   }
 
   function matchKnownItem(rawName, index) {
@@ -120,6 +126,7 @@
       const hit = index.aliasMap[norm];
       return { name: hit.name, category: hit.category, score: 100, reason: '别名匹配' };
     }
+    if (index.excludedMap && index.excludedMap[norm]) return null;
     let best = null;
     let second = null;
     for (let i = 0; i < index.list.length; i++) {
@@ -167,7 +174,7 @@
     return false;
   }
 
-  function cleanItemText(raw) {
+  function cleanItemText(raw, keepTailDigits) {
     let t = String(raw == null ? '' : raw).replace(/\s+/g, '');
     t = t.replace(/^\[[^\]]{1,12}\]/g, '');
     t = t.replace(CHANNEL_RE, '');
@@ -180,7 +187,7 @@
       t = t.replace(SUFFIX_NOISE_RE, '');
       if (t === before) break;
     }
-    if (HAS_CJK_RE.test(t) && /\d$/.test(t)) t = t.replace(/\d+$/, '');
+    if (!keepTailDigits && HAS_CJK_RE.test(t) && /\d$/.test(t)) t = t.replace(/\d+$/, '');
     return t;
   }
 
@@ -192,6 +199,7 @@
     const vm = s.match(VERB_RE);
     let side = '';
     let core = s;
+    let afterVerb = false;
     if (vm) {
       side = /收|求|购/.test(vm[1]) ? 'buy' : 'sell';
       const before = s.slice(0, vm.index);
@@ -200,41 +208,136 @@
       const aText = cleanItemText(after);
       const bOk = bText.length >= 1 && !isNoiseItem(bText);
       const aOk = aText.length >= 1 && !isNoiseItem(aText);
-      if (aOk) core = after;
-      else if (bOk) core = before;
-      else core = after || before;
+      if (aOk) {
+        core = after;
+        afterVerb = true;
+      } else if (bOk) {
+        core = before;
+      } else {
+        core = after || before;
+      }
     }
     const name = cleanItemText(core);
     if (!name) return null;
-    if (knownIndex && matchKnownItem(name, knownIndex)) return { name: name, side: side };
+    if (knownIndex) {
+      if (matchKnownItem(name, knownIndex)) return { name: name, side: side, afterVerb: afterVerb };
+      const alt = cleanItemText(core, true);
+      if (alt && alt !== name && matchKnownItem(alt, knownIndex)) {
+        return { name: alt, side: side, afterVerb: afterVerb };
+      }
+    }
     if (name.length < 2 || name.length > 12) return null;
     if (!HAS_CJK_RE.test(name)) return null;
     if (isNoiseItem(name)) return null;
-    return { name: name, side: side };
+    return { name: name, side: side, afterVerb: afterVerb };
+  }
+
+  function bareVerbSide(segment) {
+    const s = cleanOcrLine(segment).replace(/\s+/g, '').replace(/^(\[[^\]]{1,12}\])+/, '').replace(CHANNEL_RE, '');
+    const vm = s.match(VERB_RE);
+    if (!vm) return '';
+    const before = cleanItemText(s.slice(0, vm.index));
+    const after = cleanItemText(s.slice(vm.index + vm[1].length));
+    if (before || after) return '';
+    return /收|求|购/.test(vm[1]) ? 'buy' : 'sell';
+  }
+
+  function splitGapChunks(raw) {
+    const parts = String(raw || '').split(CLAUSE_SEP_RE);
+    const chunks = [];
+    for (let i = 0; i < parts.length; i++) {
+      const chunk = parts[i].trim();
+      if (chunk) chunks.push(chunk);
+    }
+    return chunks;
   }
 
   function extractQuotes(line, knownIndex) {
-    const text = cleanOcrLine(line);
-    if (!text) return [];
+    const fullText = cleanOcrLine(line);
+    if (!fullText) return [];
+    const text = fullText.replace(CHANNEL_RE, '');
     const re = new RegExp(PRICE_RE.source, 'gi');
-    const out = [];
-    let prevEnd = 0;
-    let lastItem = null;
+    const entries = [];
     let m;
     while ((m = re.exec(text))) {
-      if (m.index > 0 && /\d/.test(text.charAt(m.index - 1))) {
-        prevEnd = Math.max(prevEnd, m.index + m[0].length);
-        continue;
-      }
-      const segment = text.slice(prevEnd, m.index);
-      prevEnd = m.index + m[0].length;
+      if (m.index > 0 && /\d/.test(text.charAt(m.index - 1))) continue;
       const rawNum = m[1];
       let price = Number(rawNum);
       if (m[3] && rawNum.indexOf('.') === -1) price += Number(m[3]) / 10;
       price = round2(price);
       if (!(price >= MIN_PRICE) || price > MAX_PRICE) continue;
-      let item = extractItem(segment, knownIndex);
-      if (!item && lastItem && !HAS_TEXT_RE.test(segment)) item = lastItem;
+      entries.push({ start: m.index, end: m.index + m[0].length, price: price });
+    }
+    const total = entries.length;
+    if (!total) return [];
+    const gapChunks = [];
+    for (let i = 0; i <= total; i++) {
+      const from = i === 0 ? 0 : entries[i - 1].end;
+      const to = i === total ? text.length : entries[i].start;
+      gapChunks.push(splitGapChunks(text.slice(from, to)));
+    }
+    const prefixItems = new Array(total);
+    const suffixItems = new Array(total);
+    const sideHints = new Array(total);
+    for (let i = 0; i < total; i++) {
+      const pre = gapChunks[i];
+      prefixItems[i] = pre.length ? extractItem(pre[pre.length - 1], knownIndex) : null;
+      sideHints[i] = !prefixItems[i] && pre.length ? bareVerbSide(pre[pre.length - 1]) : '';
+      const post = gapChunks[i + 1];
+      suffixItems[i] = post.length ? extractItem(post[0], knownIndex) : null;
+    }
+    // 一个价格只能绑定一个物品；同一段文字夹在两个价格中间时只能归给其中一侧
+    const UNIT = total + 1;
+    const NEG = -1e9;
+    const best = [[0, NEG]];
+    const parent = [];
+    for (let i = 0; i < total; i++) {
+      const next = [NEG, NEG];
+      const par = [null, null];
+      for (let taken = 0; taken <= 1; taken++) {
+        const cur = best[i][taken];
+        if (cur === NEG) continue;
+        if (!taken && prefixItems[i]) {
+          const score = cur + UNIT + (prefixItems[i].afterVerb ? 0 : 1);
+          if (score > next[0]) {
+            next[0] = score;
+            par[0] = { prev: taken, action: 'prefix' };
+          }
+        }
+        if (suffixItems[i]) {
+          const score = cur + UNIT + (suffixItems[i].afterVerb ? 1 : 0);
+          const nextTaken = i + 1 < total && gapChunks[i + 1].length === 1 ? 1 : 0;
+          if (score > next[nextTaken]) {
+            next[nextTaken] = score;
+            par[nextTaken] = { prev: taken, action: 'suffix' };
+          }
+        }
+        if (cur > next[0]) {
+          next[0] = cur;
+          par[0] = { prev: taken, action: 'none' };
+        }
+      }
+      best.push(next);
+      parent.push(par);
+    }
+    let state = best[total][1] > best[total][0] ? 1 : 0;
+    const actions = new Array(total);
+    for (let i = total - 1; i >= 0; i--) {
+      const step = parent[i][state] || { prev: 0, action: 'none' };
+      actions[i] = step.action;
+      state = step.prev;
+    }
+    const out = [];
+    let lastItem = null;
+    for (let i = 0; i < total; i++) {
+      const action = actions[i];
+      let item = action === 'prefix' ? prefixItems[i] : (action === 'suffix' ? suffixItems[i] : null);
+      if (action === 'suffix' && item && !item.side && sideHints[i]) {
+        item = { name: item.name, side: sideHints[i], afterVerb: item.afterVerb };
+      }
+      const from = i === 0 ? 0 : entries[i - 1].end;
+      const beforeText = text.slice(from, entries[i].start);
+      if (!item && lastItem && !HAS_TEXT_RE.test(beforeText)) item = lastItem;
       if (item) lastItem = item;
       if (!item) continue;
       const known = knownIndex ? matchKnownItem(item.name, knownIndex) : null;
@@ -244,9 +347,9 @@
           name: known.name,
           known: true,
           category: known.category,
-          price: price,
+          price: entries[i].price,
           side: item.side,
-          text: text
+          text: fullText
         });
       } else {
         out.push({
@@ -254,9 +357,9 @@
           name: item.name,
           known: false,
           category: '其他',
-          price: price,
+          price: entries[i].price,
           side: item.side,
-          text: text
+          text: fullText
         });
       }
     }

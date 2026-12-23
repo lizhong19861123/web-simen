@@ -1,0 +1,1162 @@
+/* 打书模拟器页专属样式（复用 styles.css 的页头、面板、按钮、提示等基础样式） */
+
+.ds-app .ws-main {
+  max-width: 1440px;
+}
+
+.ds-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+}
+
+.ds-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.ds-main-col .ws-panel {
+  margin: 0;
+}
+
+/* ===== 召唤兽技能栏 ===== */
+
+.ds-pet-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ds-pet-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ds-pet-name {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ds-pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ds-pet-actions .ws-btn {
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+.ds-conflict-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px dashed #d5deee;
+  border-radius: 10px;
+  background: #f6f8fc;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ds-conflict-title {
+  color: #4b5872;
+  font-weight: 700;
+}
+
+.ds-conflict-chip {
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ds-conflict-chip.is-direct {
+  border-color: #f0d09a;
+  background: #fff3df;
+  color: #9a5b07;
+}
+
+.ds-conflict-chip.is-danger {
+  border-color: #f1bec4;
+  background: #fdecef;
+  color: #b4232e;
+}
+
+.ds-conflict-chip.is-bind {
+  border-color: #dcc5f5;
+  background: #f3ecff;
+  color: #6b21a8;
+}
+
+.ds-conflict-empty {
+  color: #16875a;
+  font-weight: 600;
+}
+
+.ds-grid-wrap {
+  overflow-x: auto;
+  padding: 2px;
+  margin: -2px;
+}
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ds-skill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 98px;
+  min-width: 0;
+  padding: 9px 10px 8px;
+  border: 1px solid #dbe2ee;
+  border-radius: 12px;
+  background: #f8fafd;
+  box-sizing: border-box;
+}
+
+.ds-skill.is-red {
+  border-color: #f0c9c2;
+  background: #fff8f6;
+}
+
+.ds-skill.is-blue {
+  border-color: #cadcf5;
+  background: #f4f8ff;
+}
+
+.ds-skill.is-special {
+  border-color: #dcc5f5;
+  background: #f8f2ff;
+}
+
+.ds-skill.is-conflict {
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.28);
+}
+
+.ds-skill.is-new {
+  border-color: #16875a;
+  box-shadow: 0 0 0 3px rgba(22, 135, 90, 0.18);
+  animation: ds-pop 0.28s ease;
+}
+
+.ds-skill.is-empty {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-style: dashed;
+  background: #f8fafd;
+  color: #9aa6bd;
+}
+
+.ds-skill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ds-skill-slot {
+  color: #8492ad;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-skill-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: #e7ecf5;
+  color: #5b6780;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ds-skill.is-red .ds-skill-kind {
+  background: #fde3de;
+  color: #b42318;
+}
+
+.ds-skill.is-blue .ds-skill-kind {
+  background: #e1edff;
+  color: #2a5fa8;
+}
+
+.ds-skill.is-special .ds-skill-kind {
+  background: #ecdfff;
+  color: #6b21a8;
+}
+
+.ds-skill-name {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.32;
+  word-break: break-all;
+}
+
+.ds-skill.is-red .ds-skill-name {
+  color: #7f201b;
+}
+
+.ds-skill.is-blue .ds-skill-name {
+  color: #1f4277;
+}
+
+.ds-skill.is-special .ds-skill-name {
+  color: #5b1d99;
+}
+
+.ds-skill-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  color: #6b7890;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.ds-meta-flag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.ds-meta-flag.is-jump {
+  background: #fff1d6;
+  color: #a15c07;
+}
+
+.ds-meta-flag.is-stub {
+  background: #e9edf4;
+  color: #5b6780;
+}
+
+.ds-meta-flag.is-conflict {
+  background: #fdecef;
+  color: #b4232e;
+}
+
+.ds-empty-slot {
+  color: #93a0b8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ds-empty-no {
+  color: #a9b3c6;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ds-pager .ws-btn {
+  flex: none;
+  min-width: 104px;
+  padding: 8px 12px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.ds-pager-info {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.ds-pager-title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-pager-sub {
+  margin-top: 2px;
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ds-result {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border: 1px solid #cddff5;
+  border-radius: 12px;
+  background: #f4f8ff;
+}
+
+.ds-result.is-hit {
+  border-color: #b9e0cc;
+  background: #eefaf3;
+}
+
+.ds-result.is-danger {
+  border-color: #f1bec4;
+  background: #fdf0f2;
+}
+
+.ds-result-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #23314b;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ds-result-main b {
+  color: #111827;
+  font-weight: 700;
+}
+
+.ds-out.is-red {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.ds-out.is-blue {
+  color: #2a5fa8;
+  font-weight: 700;
+}
+
+.ds-out.is-special {
+  color: #6b21a8;
+  font-weight: 700;
+}
+
+.ds-result-sub {
+  margin-top: 4px;
+  color: #5a6883;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* ===== 选择魔兽要诀 ===== */
+
+.ds-book-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ds-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds-tab {
+  appearance: none;
+  padding: 6px 12px;
+  border: 1px solid #d5deee;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4b5872;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ds-tab:hover {
+  border-color: #9fb1d0;
+  background: #f5f8ff;
+}
+
+.ds-tab.is-active {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.ds-tabs-sm .ds-tab {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.ds-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #cfd8e8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.ds-input:focus {
+  outline: none;
+  border-color: #7f9bd0;
+  box-shadow: 0 0 0 3px rgba(86, 160, 255, 0.16);
+}
+
+.ds-book-search {
+  flex: 1;
+  min-width: 190px;
+  width: auto;
+}
+
+.ds-book-tip {
+  margin-top: 10px;
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.ds-book-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+  max-height: 430px;
+  margin-top: 10px;
+  padding: 2px 4px 2px 2px;
+  overflow-y: auto;
+}
+
+.ds-book {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #dbe2ee;
+  border-radius: 10px;
+  background: #ffffff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ds-book.is-red {
+  border-left: 3px solid #d96a5e;
+}
+
+.ds-book.is-blue {
+  border-left: 3px solid #6b9be0;
+}
+
+.ds-book:hover:not(:disabled) {
+  border-color: #9fb1d0;
+  background: #f7faff;
+}
+
+.ds-book.is-owned {
+  opacity: 0.45;
+  background: #f4f6fa;
+  cursor: not-allowed;
+}
+
+.ds-book.is-target {
+  border-color: #e0a43c;
+  background: #fffaf0;
+}
+
+.ds-book.is-target:hover:not(:disabled) {
+  border-color: #d79a2b;
+  background: #fff4df;
+}
+
+.ds-book.is-danger-target {
+  border-color: #e58a95;
+  background: #fff5f6;
+}
+
+.ds-book.is-danger-target:hover:not(:disabled) {
+  border-color: #d97986;
+  background: #fdecef;
+}
+
+.ds-book-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ds-book-name {
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.ds-book.is-red .ds-book-name {
+  color: #8f241f;
+}
+
+.ds-book.is-blue .ds-book-name {
+  color: #234f8f;
+}
+
+.ds-book-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: #7b879e;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.ds-book-order {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-book-note {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #eef2f9;
+  color: #5b6780;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+
+.ds-book-note.is-target {
+  background: #fff0d4;
+  color: #9a5b07;
+}
+
+.ds-book-note.is-danger {
+  background: #fde4e7;
+  color: #b4232e;
+}
+
+.ds-empty-note {
+  padding: 12px;
+  border-radius: 10px;
+  background: #f6f8fc;
+  color: #6b7890;
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.ds-book-empty {
+  grid-column: 1 / -1;
+}
+
+/* ===== 右侧：预设与自定义胚子 ===== */
+
+.ds-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ds-preset {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #dbe2ee;
+  border-radius: 12px;
+  background: #fbfcfe;
+  color: #33415c;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ds-preset:hover {
+  border-color: #9fb1d0;
+  background: #f5f8ff;
+}
+
+.ds-preset.is-active {
+  border-color: #d79a2b;
+  background: #fff8ea;
+  box-shadow: inset 3px 0 0 #d79a2b;
+}
+
+.ds-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.ds-preset-head b {
+  color: #1f2937;
+  font-weight: 700;
+}
+
+.ds-preset.is-active .ds-preset-head b {
+  color: #8a5c10;
+}
+
+.ds-preset-count {
+  flex: none;
+  color: #7b879e;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ds-preset-desc {
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ds-details {
+  margin-top: 10px;
+}
+
+.ds-details summary {
+  color: #33415c;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.ds-details summary:hover {
+  color: var(--navy-dark);
+}
+
+.ds-builder-help {
+  margin-top: 8px;
+  color: #6b7890;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ds-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid #dbe2ee;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #33415c;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.ds-chip.is-red {
+  border-color: #f0c9c2;
+  background: #fff3f1;
+  color: #8f241f;
+}
+
+.ds-chip.is-blue {
+  border-color: #c9dbf5;
+  background: #f1f7ff;
+  color: #234f8f;
+}
+
+.ds-chip.is-special {
+  border-color: #dcc5f5;
+  background: #f7f1ff;
+  color: #6b21a8;
+}
+
+.ds-chip:hover {
+  filter: brightness(0.97);
+}
+
+.ds-chip-x {
+  font-weight: 700;
+  opacity: 0.65;
+}
+
+.ds-builder-toolbar {
+  margin-top: 10px;
+}
+
+.ds-builder-kinds {
+  margin-top: 8px;
+}
+
+.ds-pool {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-content: start;
+  max-height: 270px;
+  margin-top: 8px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.ds-pool-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #dbe2ee;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #33415c;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ds-pool-item:hover {
+  border-color: #9fb1d0;
+  background: #f5f8ff;
+}
+
+.ds-pool-item:disabled {
+  opacity: 0.45;
+  background: #f4f6fa;
+  cursor: not-allowed;
+}
+
+.ds-pool-item:disabled:hover {
+  border-color: #dbe2ee;
+  background: #f4f6fa;
+}
+
+.ds-pool-item.is-red {
+  border-left: 3px solid #d96a5e;
+}
+
+.ds-pool-item.is-blue {
+  border-left: 3px solid #6b9be0;
+}
+
+.ds-pool-item.is-special {
+  border-left: 3px solid #a274e0;
+}
+
+.ds-pool-item.is-selected {
+  border-color: #b9e0cc;
+  background: #eef7f2;
+  color: #126d46;
+}
+
+.ds-pool-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-pool-item small {
+  flex: none;
+  color: #8492ad;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ds-pool-item.is-selected small {
+  color: #16875a;
+}
+
+.ds-pool-empty {
+  grid-column: 1 / -1;
+}
+
+/* ===== 统计、批量模拟、记录 ===== */
+
+.ds-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ds-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: #f6f8fc;
+  text-align: center;
+}
+
+.ds-stat-label {
+  color: #7b879e;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ds-stat-value {
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-batch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-batch-controls label {
+  color: #4b5872;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ds-select {
+  padding: 8px 10px;
+  border: 1px solid #cfd8e8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ds-batch-result {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ds-batch-result > .ds-empty-note {
+  grid-column: 1 / -1;
+}
+
+.ds-batch-cell {
+  padding: 9px 10px;
+  border: 1px solid #e3e9f3;
+  border-radius: 10px;
+  background: #f6f8fc;
+}
+
+.ds-batch-label {
+  color: #7b879e;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.ds-batch-value {
+  margin-top: 2px;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-batch-value small {
+  color: #7b879e;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ds-batch-value.is-ok {
+  color: #16875a;
+}
+
+.ds-batch-value.is-danger {
+  color: #b4232e;
+}
+
+.ds-batch-foot {
+  grid-column: 1 / -1;
+  color: #7b879e;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.ds-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ds-log-item {
+  padding: 8px 10px;
+  border: 1px solid #e3e9f3;
+  border-left: 3px solid #cbd6e8;
+  border-radius: 10px;
+  background: #fafbfd;
+}
+
+.ds-log-item.is-hit {
+  border-left-color: #c98a1f;
+  background: #fffbf3;
+}
+
+.ds-log-item.is-warn {
+  border-left-color: #d96a5e;
+  background: #fff8f7;
+}
+
+.ds-log-item.is-danger {
+  border-left-color: #b4232e;
+  background: #fdf0f2;
+}
+
+.ds-log-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: #23314b;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ds-log-no {
+  flex: none;
+  color: #8492ad;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-log-flag {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eef2f9;
+  color: #5b6780;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ds-log-flag.is-hit {
+  background: #fff0d4;
+  color: #9a5b07;
+}
+
+.ds-log-flag.is-danger {
+  background: #fde4e7;
+  color: #b4232e;
+}
+
+.ds-log-sub {
+  margin-top: 2px;
+  color: #6b7890;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+/* ===== 规则说明 ===== */
+
+.ds-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-rule-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #4b5872;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.ds-rule-tag {
+  flex: none;
+  margin-top: 1px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.ds-rule-tag.is-direct {
+  background: #fff0d4;
+  color: #9a5b07;
+}
+
+.ds-rule-tag.is-danger {
+  background: #fde4e7;
+  color: #b4232e;
+}
+
+.ds-rule-tag.is-bind {
+  background: #f2e9ff;
+  color: #6b21a8;
+}
+
+.ds-section-label {
+  margin-top: 12px;
+  color: #6b7890;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ds-rule-param {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6f8fc;
+  color: #5b6780;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.ds-rule-summary ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: #4b5872;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.ds-rule-summary li {
+  margin-bottom: 4px;
+}
+
+@keyframes ds-pop {
+  0% {
+    transform: scale(0.94);
+  }
+
+  60% {
+    transform: scale(1.03);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ===== 响应式 ===== */
+
+@media (max-width: 1180px) {
+  .ds-book-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .ds-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .ds-grid {
+    min-width: 520px;
+  }
+
+  .ds-book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 380px;
+  }
+
+  .ds-pool {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-pager {
+    flex-wrap: wrap;
+  }
+
+  .ds-pager-info {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .ds-pager .ws-btn {
+    flex: 1;
+  }
+
+  .ds-batch-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ds-pet-actions {
+    width: 100%;
+  }
+
+  .ds-pet-actions .ws-btn {
+    flex: 1 1 auto;
+  }
+}
