@@ -507,6 +507,473 @@
     };
   }
 
+  // ===== 模式一：单本书掉书概率推演 =====
+  function uniqueValidIds(ids) {
+    var seen = {};
+    var out = [];
+    (ids || []).forEach(function (id) {
+      if (seen[id] || !getSkill(id)) return;
+      seen[id] = true;
+      out.push(id);
+    });
+    return out;
+  }
+
+  function toIdSet(ids) {
+    var set = {};
+    (ids || []).forEach(function (id) { set[id] = true; });
+    return set;
+  }
+
+  function sameIdSet(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    var set = toIdSet(a);
+    for (var i = 0; i < b.length; i++) {
+      if (!set[b[i]]) return false;
+    }
+    return true;
+  }
+
+  function predictBook(petIds, bookId) {
+    var book = getSkill(bookId);
+    if (!book) return { ok: false, message: '未知兽诀' };
+    if (book.kind === 'special') return { ok: false, message: '特殊技能不能作为兽诀打书' };
+    var before = uniqueValidIds(petIds);
+    if (!before.length) return { ok: false, message: '请先给胚子添加技能' };
+    if (before.indexOf(bookId) >= 0) return { ok: false, message: '当前胚子已拥有「' + book.name + '」，不能重复打' };
+
+    var sorted = before.map(getSkill).sort(function (a, b) { return a.order - b.order; });
+    var attackPairs = findBookTargets(before, bookId);
+    var outcomes = {};
+    sorted.forEach(function (s) {
+      outcomes[s.id] = { id: s.id, skill: s, pConflict: 0, pWeight: 0, probability: 0 };
+    });
+
+    var missProb = 1;
+    var pairDetails = [];
+    if (attackPairs.length) {
+      var share = 1 / attackPairs.length;
+      attackPairs.forEach(function (pair) {
+        var rate = pair.type === 'danger' ? CONFIG.dangerConflictRate : CONFIG.directConflictRate;
+        var hitProb = share * rate;
+        if (outcomes[pair.b]) outcomes[pair.b].pConflict += hitProb;
+        missProb -= hitProb;
+        pairDetails.push({ pair: pair, rate: rate, hitProb: hitProb });
+      });
+    }
+    missProb = Math.max(0, missProb);
+
+    var picks = computeWeights(before, book);
+    var totalWeight = 0;
+    picks.forEach(function (it) { totalWeight += it.weight; });
+    picks.forEach(function (it) {
+      if (!outcomes[it.id] || totalWeight <= 0) return;
+      outcomes[it.id].pWeight += missProb * (it.weight / totalWeight);
+    });
+
+    var list = sorted.map(function (s) {
+      var o = outcomes[s.id];
+      o.probability = o.pConflict + o.pWeight;
+      return o;
+    }).sort(function (a, b) {
+      if (b.probability !== a.probability) return b.probability - a.probability;
+      return a.skill.order - b.skill.order;
+    });
+
+    var lossSpecialProb = 0;
+    var lossRedProb = 0;
+    var lossBlueProb = 0;
+    list.forEach(function (o) {
+      if (o.skill.kind === 'special') lossSpecialProb += o.probability;
+      else if (o.skill.kind === 'red') lossRedProb += o.probability;
+      else lossBlueProb += o.probability;
+    });
+
+    var dangerPairHit = false;
+    pairDetails.forEach(function (pd) {
+      if (pd.pair.type === 'danger' && pd.hitProb >= 0.4) dangerPairHit = true;
+    });
+    var riskLevel = 'safe';
+    if (lossSpecialProb >= 0.15 || dangerPairHit) riskLevel = 'high';
+    else if (lossSpecialProb >= 0.05 || lossRedProb >= 0.45) riskLevel = 'caution';
+
+    return {
+      ok: true,
+      bookId: bookId,
+      book: book,
+      outcomes: list,
+      attackPairs: attackPairs,
+      pairDetails: pairDetails,
+      missProb: missProb,
+      lossSpecialProb: lossSpecialProb,
+      lossRedProb: lossRedProb,
+      lossBlueProb: lossBlueProb,
+      riskLevel: riskLevel,
+      top: list[0]
+    };
+  }
+
+  // ===== 模式二：目标成书规划 =====
+  var PLAN_BOOK_ORDER = [
+    'g_zhaojia', 'g_ganzhi', 'g_fangyu', 'g_xingyun', 'g_fanzhen', 'g_shenyou', 'g_qugui', 'g_minjie',
+    'g_yinshen', 'g_hezong', 'g_jinbi', 'g_yizhi', 'g_mingsi', 'g_zaisheng', 'g_huigen', 'g_guihun',
+    'g_fouding', 'g_dunqi', 'g_yongheng', 'g_du', 'g_fanji',
+    'g_mozhixin', 'g_fabao', 'g_fabo', 'g_falian',
+    'g_bisha', 'g_touxi', 'g_yezhan', 'g_xixue', 'g_lianji', 'g_qiangli', 'g_leibi'
+  ];
+  var PLAN_BOOK_RANK = {};
+  PLAN_BOOK_ORDER.forEach(function (id, i) { PLAN_BOOK_RANK[id] = i; });
+
+  function suggestTarget(petIds) {
+    var pet = uniqueValidIds(petIds);
+    var n = pet.length;
+    if (!n) return [];
+    var set = toIdSet(pet);
+    var magic = !!set.s_xumi;
+    pet.forEach(function (id) {
+      if (MAGIC_REDS.indexOf(id) >= 0) magic = true;
+    });
+    var out = [];
+    var used = {};
+    pet.map(getSkill).sort(function (a, b) { return a.order - b.order; }).forEach(function (s) {
+      if (s.kind === 'special' || s.kind === 'red') {
+        out.push(s.id);
+        used[s.id] = true;
+      }
+    });
+    out = out.slice(0, n);
+
+    var baseOrder = magic ? AUTO_PLANS.magic : AUTO_PLANS.physical;
+    var candidates = [];
+    var seen = {};
+    function pushCandidate(s) {
+      if (!s || s.kind !== 'red' || seen[s.id]) return;
+      seen[s.id] = true;
+      candidates.push(s);
+    }
+    baseOrder.concat(AUTO_EXTRA_REDS).forEach(function (id) { pushCandidate(getSkill(id)); });
+    SKILLS.filter(function (s) { return s.kind === 'red'; }).sort(function (a, b) { return a.order - b.order; }).forEach(pushCandidate);
+
+    var hasXumi = out.indexOf('s_xumi') >= 0;
+    for (var i = 0; i < candidates.length && out.length < n; i++) {
+      var s = candidates[i];
+      if (used[s.id]) continue;
+      if (s.id === 'g_falian' && hasXumi) continue;
+      if (s.id === 'g_fangyu' && out.indexOf('g_leibi') >= 0) continue;
+      out.push(s.id);
+      used[s.id] = true;
+    }
+    for (var j = 0; j < candidates.length && out.length < n; j++) {
+      if (!used[candidates[j].id]) {
+        out.push(candidates[j].id);
+        used[candidates[j].id] = true;
+      }
+    }
+    return out.slice(0, n).sort(function (a, b) { return getSkill(a).order - getSkill(b).order; });
+  }
+
+  function analyzeTarget(petIds, targetIds) {
+    var pet = uniqueValidIds(petIds);
+    var target = uniqueValidIds(targetIds);
+    var errors = [];
+    var warnings = [];
+    function addWarning(text) {
+      if (warnings.indexOf(text) < 0) warnings.push(text);
+    }
+    if (!pet.length) errors.push('当前胚子没有技能，请先选择或添加胚子技能');
+    if (!target.length) errors.push('请先选择目标技能');
+    else if (pet.length && target.length !== pet.length) {
+      errors.push('目标技能需要正好 ' + pet.length + ' 个（当前已选 ' + target.length + ' 个）');
+    }
+    var petSet = toIdSet(pet);
+    var targetSet = toIdSet(target);
+    var missingIds = [];
+    var extraIds = [];
+    target.forEach(function (id) {
+      if (petSet[id]) return;
+      missingIds.push(id);
+      var s = getSkill(id);
+      if (s.kind === 'special') {
+        errors.push('目标里的特殊技能「' + s.name + '」当前不在胚子上：特殊技能不能用兽诀打入，请更换目标或换胚子');
+      }
+    });
+    pet.forEach(function (id) {
+      if (!targetSet[id]) extraIds.push(id);
+    });
+    var dangerPct = Math.round(CONFIG.dangerConflictRate * 100);
+    if (pet.length && target.length === pet.length) {
+      pet.forEach(function (id) {
+        var s = getSkill(id);
+        if (s.kind === 'special' && !targetSet[id]) {
+          addWarning('目标不含当前特殊技能「' + s.name + '」：需要把它顶掉，风险很高');
+        }
+      });
+    }
+    if (targetSet.s_xumi && targetSet.g_falian) {
+      addWarning('目标同时含「须弥真言」与「高级法术连击」：高法连 → 须弥属于高风险冲突（演示命中 ' + dangerPct + '%）');
+    }
+    if (targetSet.g_fangyu && targetSet.g_leibi) {
+      addWarning('目标同时含「高级防御」与「壁垒击破」：高防 → 壁垒属于高风险冲突（演示命中 ' + dangerPct + '%），先上高防再补壁垒更稳');
+    }
+    CONFLICTS.forEach(function (c) {
+      if (c.type !== 'bind') return;
+      if (targetSet[c.a] && targetSet[c.b]) {
+        addWarning('目标里「' + getSkill(c.a).name + '」与「' + getSkill(c.b).name + '」同存：存在绑定风险，红书更容易波及特殊技能');
+      }
+      if (petSet[c.a] && petSet[c.b] && targetSet[c.b] && extraIds.indexOf(c.a) >= 0) {
+        addWarning('当前「' + getSkill(c.a).name + '」与目标特殊技能「' + getSkill(c.b).name + '」同存：红书容易波及它，建议优先清掉「' + getSkill(c.a).name + '」');
+      }
+    });
+    if (missingIds.indexOf('g_fangyu') >= 0 && petSet.g_leibi && targetSet.g_leibi) {
+      addWarning('当前已带「壁垒击破」，上「高级防御」有 ' + dangerPct + '% 高风险顶掉它；掉了需要补回');
+    }
+    var achieved = pet.length > 0 && pet.length === target.length && missingIds.length === 0 && extraIds.length === 0;
+    return {
+      ok: errors.length === 0,
+      errors: errors,
+      warnings: warnings,
+      petIds: pet,
+      targetIds: target,
+      missingIds: missingIds,
+      extraIds: extraIds,
+      achieved: achieved,
+      petCount: pet.length,
+      targetCount: target.length
+    };
+  }
+
+  function chooseTargetBook(petIds, targetIds) {
+    var targetSet = toIdSet(targetIds);
+    var petSet = toIdSet(petIds);
+    var extraSet = {};
+    petIds.forEach(function (id) { if (!targetSet[id]) extraSet[id] = true; });
+    var missing = targetIds.filter(function (id) { return !petSet[id]; });
+    if (!missing.length) return null;
+    missing.sort(function (a, b) {
+      var ra = PLAN_BOOK_RANK[a] != null ? PLAN_BOOK_RANK[a] : 99;
+      var rb = PLAN_BOOK_RANK[b] != null ? PLAN_BOOK_RANK[b] : 99;
+      if (ra !== rb) return ra - rb;
+      return getSkill(a).order - getSkill(b).order;
+    });
+
+    var best = null;
+    missing.forEach(function (bookId) {
+      var book = getSkill(bookId);
+      if (!book || book.kind === 'special') return;
+      var pred = predictBook(petIds, bookId);
+      if (!pred.ok) return;
+      var pExtra = 0;
+      var pTargetLoss = 0;
+      var pTargetSpecial = 0;
+      var cleanupProb = 0;
+      var bestExtra = null;
+      pred.outcomes.forEach(function (o) {
+        if (extraSet[o.id]) {
+          pExtra += o.probability;
+          cleanupProb += o.pConflict;
+          if (!bestExtra || o.probability > bestExtra.probability) bestExtra = o;
+        }
+        if (targetSet[o.id]) {
+          pTargetLoss += o.probability;
+          if (o.skill.kind === 'special') pTargetSpecial += o.probability;
+        }
+      });
+      var cleanupPair = null;
+      var cleanupHitProb = 0;
+      var presentConflict = null;
+      (pred.pairDetails || []).forEach(function (pd) {
+        if (extraSet[pd.pair.b] && (!cleanupPair || pd.hitProb > cleanupHitProb)) {
+          cleanupPair = pd.pair;
+          cleanupHitProb = pd.hitProb;
+        }
+        if (targetSet[pd.pair.b] && !presentConflict) presentConflict = pd.pair;
+      });
+      var pTargetRed = Math.max(0, pTargetLoss - pTargetSpecial);
+      var rank = PLAN_BOOK_RANK[bookId] != null ? PLAN_BOOK_RANK[bookId] : 80 + book.order / 10;
+      var score = pExtra * 120 - pTargetRed * 85 - pTargetSpecial * 320
+        + (cleanupPair ? (cleanupPair.type === 'direct' ? 35 : 8) : 0)
+        + cleanupProb * 20
+        + (120 - rank) * 0.06;
+      var item = {
+        bookId: bookId,
+        book: book,
+        pred: pred,
+        pExtra: pExtra,
+        pTargetLoss: pTargetLoss,
+        pTargetSpecial: pTargetSpecial,
+        cleanupPair: cleanupPair,
+        cleanupHitProb: cleanupHitProb,
+        presentConflict: presentConflict,
+        bestExtra: bestExtra,
+        score: score,
+        riskLevel: pTargetSpecial >= 0.15 ? 'high' : (pTargetLoss >= 0.4 || pExtra < 0.5 ? 'caution' : 'safe')
+      };
+      if (!best || score > best.score + 1e-9) best = item;
+    });
+    return best;
+  }
+
+  function describePlanStep(choice) {
+    var parts = [];
+    if (choice.cleanupPair) {
+      var prefix = choice.cleanupPair.type === 'danger' ? '高风险冲突' : '冲突优先';
+      var targetName = getSkill(choice.cleanupPair.b).name;
+      parts.push(prefix + '：顶掉「' + targetName + '」命中约 ' + (Math.round(choice.cleanupHitProb * 1000) / 10) + '%');
+    } else {
+      var group = choice.book.group;
+      var lead = group === '辅助' ? '辅助先行' : (group === '法系' ? '法系跟进' : ((group === '攻宠' || group === '主动') ? '核心收尾' : '垫书补充'));
+      if (choice.bestExtra) {
+        parts.push(lead + '：按当前位次，最可能顶掉「' + choice.bestExtra.skill.name + '」（' + (Math.round(choice.bestExtra.probability * 1000) / 10) + '%）');
+      } else {
+        parts.push(lead + '：按当前位次选择');
+      }
+    }
+    if (choice.presentConflict && (!choice.cleanupPair || choice.presentConflict.b !== choice.cleanupPair.b)) {
+      parts.push('注意：' + choice.presentConflict.label + ' 可能顶掉目标技能');
+    }
+    return parts.join(' · ');
+  }
+
+  function buildTargetPlan(petIds, targetIds, maxSteps) {
+    var analysis = analyzeTarget(petIds, targetIds);
+    if (!analysis.ok) {
+      return {
+        ok: false,
+        errors: analysis.errors,
+        warnings: analysis.warnings,
+        steps: [],
+        achieved: false,
+        missingCount: 0
+      };
+    }
+    if (analysis.achieved) {
+      return {
+        ok: true,
+        achieved: true,
+        errors: [],
+        warnings: analysis.warnings,
+        steps: [],
+        missingCount: 0
+      };
+    }
+    var target = analysis.targetIds.slice();
+    var targetSet = toIdSet(target);
+    var sim = analysis.petIds.slice();
+    var steps = [];
+    var limit = Math.max(1, Math.min(24, Number(maxSteps) || 24));
+    while (steps.length < limit && !sameIdSet(sim, target)) {
+      var choice = chooseTargetBook(sim, target);
+      if (!choice) break;
+      var extraSet = {};
+      sim.forEach(function (id) { if (!targetSet[id]) extraSet[id] = true; });
+      var projected = null;
+      choice.pred.outcomes.forEach(function (o) {
+        if (!extraSet[o.id]) return;
+        if (!projected || o.probability > projected.probability + 1e-12) projected = o;
+      });
+      if (!projected) break;
+      steps.push({
+        index: steps.length + 1,
+        bookId: choice.bookId,
+        addedName: choice.book.name,
+        addedKind: choice.book.kind,
+        conflict: choice.cleanupPair,
+        projectedRemovedId: projected.id,
+        projectedRemovedName: projected.skill.name,
+        projectedRemovedKind: projected.skill.kind,
+        projectedProb: projected.probability,
+        pExtra: choice.pExtra,
+        pTargetLoss: choice.pTargetLoss,
+        pTargetSpecial: choice.pTargetSpecial,
+        riskLevel: choice.riskLevel,
+        reason: describePlanStep(choice),
+        topOutcomes: choice.pred.outcomes.slice(0, 3).map(function (o) {
+          return { id: o.id, name: o.skill.name, kind: o.skill.kind, probability: o.probability, pConflict: o.pConflict, pWeight: o.pWeight };
+        })
+      });
+      sim = sim.filter(function (id) { return id !== projected.id; });
+      sim.push(choice.bookId);
+    }
+    return {
+      ok: true,
+      achieved: false,
+      errors: [],
+      warnings: analysis.warnings,
+      steps: steps,
+      missingCount: analysis.missingIds.length,
+      targetCount: analysis.targetCount,
+      petCount: analysis.petCount
+    };
+  }
+
+  function runTargetTrial(initialIds, targetIds, maxBooks) {
+    var max = Math.max(1, Number(maxBooks) || 30);
+    var target = uniqueValidIds(targetIds);
+    var analysis = analyzeTarget(initialIds, target);
+    if (!analysis.ok) return { success: false, used: 0, lostTargetSpecial: false, reason: 'invalid' };
+    var ids = analysis.petIds.slice();
+    var targetSpecials = target.filter(function (id) {
+      var s = getSkill(id);
+      return s && s.kind === 'special';
+    });
+    function lostSpecial() {
+      for (var i = 0; i < targetSpecials.length; i++) {
+        if (ids.indexOf(targetSpecials[i]) < 0) return true;
+      }
+      return false;
+    }
+    var used = 0;
+    while (used < max) {
+      if (sameIdSet(ids, target)) return { success: true, used: used, lostTargetSpecial: false, reason: 'done' };
+      if (lostSpecial()) return { success: false, used: used, lostTargetSpecial: true, reason: 'specialLost' };
+      var choice = chooseTargetBook(ids, target);
+      if (!choice) return { success: false, used: used, lostTargetSpecial: false, reason: 'stuck' };
+      var ev = simulateBook(ids, choice.bookId);
+      if (!ev.ok) return { success: false, used: used, lostTargetSpecial: false, reason: 'invalid' };
+      ids = ev.afterIds;
+      used += 1;
+    }
+    var ok = sameIdSet(ids, target);
+    return { success: ok, used: used, lostTargetSpecial: lostSpecial(), reason: ok ? 'done' : 'maxBooks' };
+  }
+
+  function runTargetBatch(initialIds, targetIds, trials, maxBooks) {
+    var n = Math.max(1, Math.min(1000, Math.floor(Number(trials) || 100)));
+    var max = Math.max(1, Number(maxBooks) || 30);
+    var initialAnalysis = analyzeTarget(initialIds, targetIds);
+    if (!initialAnalysis.ok) {
+      return { ok: false, message: initialAnalysis.errors[0] || '目标或胚子无效', trials: 0 };
+    }
+    if (initialAnalysis.achieved) {
+      return { ok: true, achieved: true, trials: n, success: n, successRate: 1, lostSpecial: 0, lostSpecialRate: 0, avgBooks: 0, avgBooksSuccess: 0, maxBooks: max };
+    }
+    var success = 0;
+    var lostSpecial = 0;
+    var totalBooks = 0;
+    var successBooks = 0;
+    for (var i = 0; i < n; i++) {
+      var r = runTargetTrial(initialAnalysis.petIds, initialAnalysis.targetIds, max);
+      totalBooks += r.used;
+      if (r.success) {
+        success += 1;
+        successBooks += r.used;
+      }
+      if (r.lostTargetSpecial) lostSpecial += 1;
+    }
+    return {
+      ok: true,
+      achieved: false,
+      trials: n,
+      success: success,
+      successRate: success / n,
+      lostSpecial: lostSpecial,
+      lostSpecialRate: lostSpecial / n,
+      avgBooks: totalBooks / n,
+      avgBooksSuccess: success ? successBooks / success : null,
+      maxBooks: max
+    };
+  }
+
   return {
     SKILLS: SKILLS,
     SKILL_MAP: SKILL_MAP,
@@ -525,6 +992,12 @@
     bookRiskNote: bookRiskNote,
     arrangeSkills: arrangeSkills,
     simulateBook: simulateBook,
+    predictBook: predictBook,
+    suggestTarget: suggestTarget,
+    analyzeTarget: analyzeTarget,
+    buildTargetPlan: buildTargetPlan,
+    runTargetTrial: runTargetTrial,
+    runTargetBatch: runTargetBatch,
     chooseAutoBook: chooseAutoBook,
     runAutoTrial: runAutoTrial,
     runBatch: runBatch

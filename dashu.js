@@ -88,6 +88,32 @@
     logList: $('logList'),
     ruleSummary: $('ruleSummary'),
     conflictTable: $('conflictTable'),
+    previewModal: $('previewModal'),
+    previewTitle: $('previewTitle'),
+    previewSub: $('previewSub'),
+    previewRiskBar: $('previewRiskBar'),
+    previewSummary: $('previewSummary'),
+    previewOutcomes: $('previewOutcomes'),
+    previewNote: $('previewNote'),
+    previewConfirmBtn: $('previewConfirmBtn'),
+    previewCancelBtn: $('previewCancelBtn'),
+    previewCloseBtn: $('previewCloseBtn'),
+    targetBadge: $('targetBadge'),
+    targetFillBtn: $('targetFillBtn'),
+    targetCurrentBtn: $('targetCurrentBtn'),
+    targetClearBtn: $('targetClearBtn'),
+    targetSelected: $('targetSelected'),
+    targetError: $('targetError'),
+    targetWarn: $('targetWarn'),
+    targetSearch: $('targetSearch'),
+    targetKinds: $('targetKinds'),
+    targetPool: $('targetPool'),
+    targetPlanTitle: $('targetPlanTitle'),
+    targetPlanSub: $('targetPlanSub'),
+    targetStepBtn: $('targetStepBtn'),
+    targetSimBtn: $('targetSimBtn'),
+    targetPlanList: $('targetPlanList'),
+    targetSimResult: $('targetSimResult'),
     toast: $('toast')
   };
 
@@ -124,8 +150,17 @@
     log: [],
     lastResult: null,
     lastBookId: '',
-    batchStats: null
+    batchStats: null,
+    previewBookId: '',
+    target: [],
+    targetSearch: '',
+    targetKind: 'all',
+    targetSim: null,
+    targetSimBusy: false,
+    simSeq: 0
   };
+
+  var RISK_TEXT = { safe: '较稳', caution: '需留意', high: '高风险' };
 
   var ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   function esc(value) {
@@ -170,6 +205,18 @@
     toastTimer = setTimeout(function () { els.toast.hidden = true; }, 1900);
   }
 
+  function clearTargetSim() {
+    state.targetSim = null;
+    state.targetSimBusy = false;
+    state.simSeq += 1;
+  }
+
+  function closePreview() {
+    state.previewBookId = '';
+    if (els.previewModal) els.previewModal.hidden = true;
+    document.body.classList.remove('ds-modal-open');
+  }
+
   function clearRun() {
     state.history = [];
     state.log = [];
@@ -177,6 +224,7 @@
     state.lastBookId = '';
     state.batchStats = null;
     state.page = 1;
+    clearTargetSim();
   }
 
   function loadPreset(id, silent) {
@@ -189,6 +237,10 @@
     state.petName = preset.name;
     state.baseSkills = preset.skills.slice();
     state.skills = preset.skills.slice();
+    state.target = E.suggestTarget(state.skills);
+    state.targetSearch = '';
+    if (els.targetSearch) els.targetSearch.value = '';
+    closePreview();
     clearRun();
     renderAll();
     if (!silent) showToast('已载入预设：' + preset.name);
@@ -204,6 +256,8 @@
     var result = E.simulateBook(state.skills, bookId);
     if (!result.ok) { showToast(result.message || '这本书打不上去'); return; }
 
+    closePreview();
+    clearTargetSim();
     state.history.push({
       skills: state.skills.slice(),
       log: state.log.slice(),
@@ -249,6 +303,7 @@
     state.lastResult = snap.lastResult;
     state.lastBookId = snap.lastBookId;
     state.page = snap.page;
+    clearTargetSim();
     renderAll();
     showToast('已撤销上一步');
   }
@@ -261,6 +316,7 @@
     state.lastResult = null;
     state.lastBookId = '';
     state.page = 1;
+    clearTargetSim();
     renderAll();
     showToast('已重置为胚子初始技能');
   }
@@ -285,6 +341,9 @@
     state.presetId = 'custom';
     state.petName = '自定义胚子';
     state.baseSkills = state.skills.slice();
+    state.target = E.suggestTarget(state.skills);
+    state.targetSearch = '';
+    if (els.targetSearch) els.targetSearch.value = '';
     clearRun();
     renderAll();
   }
@@ -306,6 +365,164 @@
     }, 30);
   }
 
+  // ===== 模式一：打书前掉书概率预览 =====
+
+  function openPreview(bookId) {
+    if (!state.skills.length) { showToast('请先在右侧选择或添加胚子技能'); return; }
+    var pred = E.predictBook(state.skills, bookId);
+    if (!pred.ok) { showToast(pred.message || '这本书暂时不能打'); return; }
+    state.previewBookId = bookId;
+    renderPreview(pred);
+    els.previewModal.hidden = false;
+    document.body.classList.add('ds-modal-open');
+    if (els.previewConfirmBtn && els.previewConfirmBtn.focus) els.previewConfirmBtn.focus();
+  }
+
+  function confirmPreview() {
+    var bookId = state.previewBookId;
+    if (!bookId) return;
+    closePreview();
+    applyBook(bookId);
+  }
+
+  function renderPreview(pred) {
+    var book = pred.book;
+    els.previewTitle.textContent = '打书预览 · ' + book.name;
+    els.previewSub.textContent = E.kindLabel(book.kind) + ' · 序 ' + book.order + ' · 当前 ' + state.skills.length + ' 个技能'
+      + (pred.attackPairs.length ? ' · 命中 ' + pred.attackPairs.length + ' 条冲突' : ' · 无冲突目标');
+
+    var plan = state.target.length && state.skills.length === state.target.length
+      ? E.buildTargetPlan(state.skills, state.target)
+      : null;
+    var nextBookId = plan && plan.ok && !plan.achieved && plan.steps.length ? plan.steps[0].bookId : '';
+    var chips = ['<span class="ds-risk-chip is-' + pred.riskLevel + '">' + RISK_TEXT[pred.riskLevel] + '</span>'];
+    if (state.target.indexOf(book.id) >= 0) chips.push('<span class="ds-risk-chip is-goal">目标技能</span>');
+    if (nextBookId === book.id) chips.push('<span class="ds-risk-chip is-goal">规划下一步</span>');
+    chips.push('<span class="ds-risk-chip is-special">掉特殊 ' + fmtPct(pred.lossSpecialProb) + '</span>');
+    chips.push('<span class="ds-risk-chip is-red">掉红书 ' + fmtPct(pred.lossRedProb) + '</span>');
+    chips.push('<span class="ds-risk-chip is-blue">掉蓝书 ' + fmtPct(pred.lossBlueProb) + '</span>');
+    els.previewRiskBar.innerHTML = chips.join('');
+
+    var parts = [];
+    if (pred.top) {
+      parts.push('最可能顶掉 <b>' + esc(pred.top.skill.name) + '</b>，概率 <b>' + fmtPct(pred.top.probability) + '</b>');
+    }
+    if (pred.pairDetails.length) {
+      pred.pairDetails.forEach(function (pd) {
+        var aName = E.getSkill(pd.pair.a).name;
+        var bName = E.getSkill(pd.pair.b).name;
+        parts.push((pd.pair.type === 'danger' ? '高风险冲突' : '冲突') + '「' + esc(aName) + ' → ' + esc(bName) + '」命中 ' + fmtPct(pd.hitProb) + '，直接顶掉「' + esc(bName) + '」');
+      });
+      if (pred.missProb > 0.0005) {
+        parts.push('冲突未命中（' + fmtPct(pred.missProb) + '）时改按位置权重随机顶掉一个技能。');
+      }
+    } else {
+      parts.push('没有对应冲突目标，全部按当前位次、前后排与特殊保护权重随机。');
+    }
+    els.previewSummary.innerHTML = parts.join('<br>');
+
+    var maxP = pred.outcomes.length ? pred.outcomes[0].probability : 0;
+    els.previewOutcomes.innerHTML = pred.outcomes.map(function (o, i) {
+      var s = o.skill;
+      var w = maxP > 0 ? Math.max(2, Math.round(o.probability / maxP * 100)) : 0;
+      var split = '';
+      if (o.pConflict > 0 && o.pWeight > 0) split = '<span class="ds-outcome-split">冲突命中 ' + fmtPct(o.pConflict) + ' + 位置随机 ' + fmtPct(o.pWeight) + '</span>';
+      else if (o.pConflict > 0) split = '<span class="ds-outcome-split">来自冲突命中 ' + fmtPct(o.pConflict) + '</span>';
+      return '<div class="ds-outcome is-' + s.kind + (i === 0 ? ' is-top' : '') + '">'
+        + '<span class="ds-outcome-rank">#' + (i + 1) + '</span>'
+        + '<span class="ds-outcome-name">' + esc(s.name) + '</span>'
+        + '<span class="ds-outcome-kind">' + KIND_SHORT[s.kind] + '</span>'
+        + '<span class="ds-outcome-bar"><i style="width:' + w + '%"></i></span>'
+        + '<span class="ds-outcome-pct">' + fmtPct(o.probability) + '</span>'
+        + split + '</div>';
+    }).join('');
+    els.previewNote.textContent = '以上为演示模型按当前技能栏算出的单次打书概率，每次实际只会顶掉 1 个技能；点「确认打上」后才真正执行。';
+    els.previewConfirmBtn.textContent = '确认打上「' + book.name + '」';
+  }
+
+  // ===== 模式二：目标打书规划 =====
+
+  function currentTargetPlan() {
+    if (!state.skills.length || !state.target.length) return null;
+    return E.buildTargetPlan(state.skills, state.target);
+  }
+
+  function toggleTargetSkill(id) {
+    var s = E.getSkill(id);
+    if (!s) return;
+    var idx = state.target.indexOf(id);
+    if (idx >= 0) {
+      state.target.splice(idx, 1);
+      clearTargetSim();
+      renderAll();
+      return;
+    }
+    if (!state.skills.length) { showToast('请先给胚子添加技能'); return; }
+    if (s.kind === 'special' && state.skills.indexOf(id) < 0) {
+      showToast('特殊技能不能用兽诀获得，只能保留胚子已有的');
+      return;
+    }
+    if (state.target.length >= state.skills.length) {
+      showToast('目标技能需与胚子数量相同（' + state.skills.length + ' 个），请先移除一个再添加');
+      return;
+    }
+    state.target.push(id);
+    state.target.sort(function (a, b) { return E.getSkill(a).order - E.getSkill(b).order; });
+    clearTargetSim();
+    renderAll();
+  }
+
+  function fillRecommendedTarget() {
+    if (!state.skills.length) { showToast('请先给胚子添加技能'); return; }
+    state.target = E.suggestTarget(state.skills);
+    clearTargetSim();
+    renderAll();
+    showToast('已按当前胚子填入推荐目标（' + state.target.length + ' 个）');
+  }
+
+  function useCurrentAsTarget() {
+    if (!state.skills.length) { showToast('请先给胚子添加技能'); return; }
+    state.target = state.skills.slice();
+    clearTargetSim();
+    renderAll();
+    showToast('已把当前技能栏设为目标');
+  }
+
+  function clearTarget() {
+    if (!state.target.length) { showToast('当前没有目标技能'); return; }
+    state.target = [];
+    clearTargetSim();
+    renderAll();
+    showToast('已清空目标技能');
+  }
+
+  function applyNextPlanStep() {
+    var plan = currentTargetPlan();
+    if (!plan || !plan.ok) { showToast('目标暂不可用，请按提示调整'); return; }
+    if (plan.achieved) { showToast('目标已达成，无需继续打书'); return; }
+    if (!plan.steps.length) { showToast('当前没有可执行的下一步'); return; }
+    applyBook(plan.steps[0].bookId);
+  }
+
+  function runTargetSim() {
+    if (state.targetSimBusy) return;
+    var analysis = E.analyzeTarget(state.skills, state.target);
+    if (!analysis.ok) { showToast(analysis.errors[0] || '请先调整目标技能'); return; }
+    if (analysis.achieved) { showToast('目标已达成，无需模拟'); return; }
+    var startSkills = state.skills.slice();
+    var target = state.target.slice();
+    clearTargetSim();
+    state.targetSimBusy = true;
+    var seq = state.simSeq;
+    renderTargetPlan();
+    setTimeout(function () {
+      if (seq !== state.simSeq) return;
+      state.targetSim = E.runTargetBatch(startSkills, target, 100, 30);
+      state.targetSimBusy = false;
+      renderTargetPlan();
+    }, 30);
+  }
+
   // ===== 渲染 =====
 
   function renderAll() {
@@ -323,6 +540,10 @@
     renderStats();
     renderLog();
     renderBatch();
+    renderTargetTop();
+    renderTargetKinds();
+    renderTargetPool();
+    renderTargetPlan();
     els.undoBtn.disabled = !state.history.length;
     els.autoStepBtn.disabled = !state.skills.length;
     els.resetRunBtn.disabled = !state.skills.length && !state.log.length;
@@ -442,13 +663,22 @@
     var filtered = list.filter(function (s) { return matchesSearch(s, q); });
     var ownedSet = {};
     state.skills.forEach(function (id) { ownedSet[id] = true; });
+    var targetSet = {};
+    state.target.forEach(function (id) { targetSet[id] = true; });
+    var plan = currentTargetPlan();
+    var nextBookId = plan && plan.ok && !plan.achieved && plan.steps.length ? plan.steps[0].bookId : '';
     var html = filtered.map(function (s) {
       var owned = !!ownedSet[s.id];
       var targets = owned ? [] : E.findBookTargets(state.skills, s.id);
+      var isGoal = !owned && !!targetSet[s.id];
+      var isNext = !owned && s.id === nextBookId;
       var cls = ['ds-book', 'is-' + s.kind];
       var note = '';
       var title = s.name + ' · ' + E.kindLabel(s.kind) + ' · 序 ' + s.order;
       if (s.stubborn < 1) title += ' · 钉子户';
+      if (isGoal) title += isNext ? ' · 目标技能（规划下一步）' : ' · 目标技能';
+      if (isGoal) cls.push('is-goal');
+      if (isNext) cls.push('is-next-goal');
       if (owned) {
         cls.push('is-owned');
         note = '<span class="ds-book-note">已有</span>';
@@ -473,8 +703,9 @@
           note = '<span class="ds-book-note">' + (s.stubborn < 1 ? '钉子户' : (s.kind === 'red' ? '红书' : '垫书')) + '</span>';
         }
       }
+      var goalTag = isNext ? '<span class="ds-book-goal is-next">下一步</span>' : (isGoal ? '<span class="ds-book-goal">目标</span>' : '');
       return '<button type="button" class="' + cls.join(' ') + '" data-book="' + s.id + '"' + (owned ? ' disabled' : '') + ' title="' + esc(title) + '">'
-        + '<span class="ds-book-top"><span class="ds-book-name">' + esc(s.name) + '</span></span>'
+        + '<span class="ds-book-top"><span class="ds-book-name">' + esc(s.name) + '</span>' + goalTag + '</span>'
         + '<span class="ds-book-bottom"><span class="ds-book-order">序 ' + s.order + '</span>' + note + '</span></button>';
     }).join('');
     if (!filtered.length) {
@@ -629,6 +860,191 @@
     els.batchResult.innerHTML = cells + foot;
   }
 
+  function renderTargetTop() {
+    var analysis = E.analyzeTarget(state.skills, state.target);
+    var petCount = state.skills.length;
+    var badgeCls = 'ws-badge';
+    var badgeText = '目标 ' + state.target.length + ' / ' + petCount;
+    if (!petCount) {
+      badgeText = '无胚子';
+    } else if (analysis.achieved) {
+      badgeCls += ' is-ok';
+      badgeText = '目标已达成';
+    } else if (state.target.length && !analysis.ok) {
+      badgeCls += ' is-warn';
+    }
+    els.targetBadge.className = badgeCls;
+    els.targetBadge.textContent = badgeText;
+    els.targetFillBtn.disabled = !petCount;
+    els.targetCurrentBtn.disabled = !petCount;
+    els.targetClearBtn.disabled = !state.target.length;
+
+    var petSet = {};
+    state.skills.forEach(function (id) { petSet[id] = true; });
+    if (!state.target.length) {
+      els.targetSelected.innerHTML = '<div class="ds-empty-note">还没有目标技能：点「填入推荐目标」一键生成推荐全红目标，或展开下方「修改目标技能」手动挑选。</div>';
+    } else {
+      var list = state.target.map(E.getSkill).filter(Boolean).sort(byOrder);
+      els.targetSelected.innerHTML = list.map(function (s) {
+        var kept = !!petSet[s.id];
+        return '<button type="button" class="ds-chip is-' + s.kind + (kept ? '' : ' is-todo') + '" data-tremove="' + s.id + '" title="点击从目标中移除 ' + esc(s.name) + '">'
+          + esc(s.name) + ' <span class="ds-chip-state">' + (kept ? '保留' : '待打') + '</span> <span class="ds-chip-x">×</span></button>';
+      }).join('');
+    }
+
+    var showErrors = state.target.length > 0 || !petCount;
+    if (showErrors && analysis.errors.length) {
+      els.targetError.innerHTML = analysis.errors.map(function (t) { return '· ' + esc(t); }).join('<br>');
+      els.targetError.hidden = false;
+    } else {
+      els.targetError.hidden = true;
+      els.targetError.innerHTML = '';
+    }
+    if (state.target.length && analysis.warnings.length && petCount) {
+      els.targetWarn.innerHTML = '<b>提示：</b><br>' + analysis.warnings.map(function (t) { return '· ' + esc(t); }).join('<br>');
+      els.targetWarn.hidden = false;
+    } else {
+      els.targetWarn.hidden = true;
+      els.targetWarn.innerHTML = '';
+    }
+  }
+
+  function renderTargetKinds() {
+    els.targetKinds.innerHTML = BUILDER_KINDS.map(function (k) {
+      var active = state.targetKind === k.key;
+      return '<button type="button" class="ds-tab' + (active ? ' is-active' : '') + '" data-tkind="' + k.key + '">' + esc(k.label) + '</button>';
+    }).join('');
+  }
+
+  function renderTargetPool() {
+    var q = state.targetSearch.trim();
+    var targetSet = {};
+    state.target.forEach(function (id) { targetSet[id] = true; });
+    var petSet = {};
+    state.skills.forEach(function (id) { petSet[id] = true; });
+    var filtered = BUILDER_POOL.filter(function (s) {
+      if (state.targetKind !== 'all' && s.kind !== state.targetKind) return false;
+      return matchesSearch(s, q);
+    });
+    var full = !state.skills.length || state.target.length >= state.skills.length;
+    var html = filtered.map(function (s) {
+      var selected = !!targetSet[s.id];
+      var foreignSpecial = s.kind === 'special' && !petSet[s.id];
+      var locked = !selected && (full || foreignSpecial);
+      var tip;
+      var small;
+      if (selected) {
+        tip = '点击从目标中移除 ' + s.name;
+        small = '已选';
+      } else if (foreignSpecial) {
+        tip = '特殊技能不能用兽诀获得，只能保留胚子已有的';
+        small = '非天生';
+      } else if (full) {
+        tip = '目标数量已满（' + state.skills.length + ' 个），请先移除一个';
+        small = '已满';
+      } else {
+        tip = '点击加入目标 ' + s.name;
+        small = petSet[s.id] ? '保留' : '待打';
+      }
+      return '<button type="button" class="ds-pool-item is-' + s.kind + (selected ? ' is-selected' : '') + '" data-tadd="' + s.id + '"' + (locked ? ' disabled' : '') + ' title="' + esc(tip) + '">'
+        + '<span>' + esc(s.name) + '</span><small>' + small + '</small></button>';
+    }).join('');
+    if (!filtered.length) {
+      html = '<div class="ds-empty-note ds-pool-empty">没有匹配「' + esc(q) + '」的技能</div>';
+    }
+    var scrollTop = els.targetPool.scrollTop;
+    els.targetPool.innerHTML = html;
+    els.targetPool.scrollTop = scrollTop;
+  }
+
+  function renderTargetSim() {
+    if (state.targetSimBusy) {
+      els.targetSimResult.innerHTML = '<div class="ds-empty-note">正在以当前技能栏为起点，按目标规划自动模拟 100 局，请稍候…</div>';
+      return;
+    }
+    var s = state.targetSim;
+    if (!s) {
+      els.targetSimResult.innerHTML = '';
+      return;
+    }
+    if (!s.ok) {
+      els.targetSimResult.innerHTML = '<div class="ds-empty-note">' + esc(s.message || '模拟失败') + '</div>';
+      return;
+    }
+    var targetSpecials = state.target.filter(function (id) {
+      var sk = E.getSkill(id);
+      return sk && sk.kind === 'special';
+    }).length;
+    var cells = '';
+    cells += batchCell('目标达成率', fmtPct(s.successRate) + ' <small>(' + s.success + ' / ' + s.trials + ')</small>', s.successRate >= 0.5 ? 'is-ok' : '');
+    cells += targetSpecials
+      ? batchCell('掉目标特殊率', fmtPct(s.lostSpecialRate) + ' <small>(' + s.lostSpecial + ' / ' + s.trials + ')</small>', s.lostSpecialRate > 0 ? 'is-danger' : 'is-ok')
+      : batchCell('掉目标特殊率', '— <small>目标无特殊</small>', '');
+    cells += batchCell('平均耗书', s.avgBooks.toFixed(1) + ' 本' + (s.avgBooksSuccess != null ? ' <small>成功局 ' + s.avgBooksSuccess.toFixed(1) + ' 本</small>' : ''), '');
+    cells += batchCell('单局上限', s.maxBooks + ' 本', '');
+    var foot = '<div class="ds-batch-foot">以当前技能栏为起点，按同一目标每步重新规划自动模拟 ' + s.trials + ' 次；单次过程有随机性，实际以逐本打书结果为准。</div>';
+    els.targetSimResult.innerHTML = cells + foot;
+  }
+
+  function renderTargetPlan() {
+    var plan = currentTargetPlan();
+    var canStep = false;
+    var canSim = false;
+    var listHtml = '';
+    var title = '还没有设置目标技能';
+    var sub = '点「填入推荐目标」自动生成，或展开「修改目标技能」手动挑选与胚子数量相同的技能。';
+
+    if (!state.skills.length) {
+      title = '当前没有胚子技能';
+      sub = '请先在右侧选择预设，或在「自定义胚子」里添加技能。';
+    } else if (!state.target.length) {
+      // 保持默认提示
+    } else if (!plan || !plan.ok) {
+      title = '目标暂不可用';
+      sub = '请按上方红色提示调整目标技能（目标数量需与胚子相同，特殊技能只能保留已有的）。';
+    } else if (plan.achieved) {
+      title = '目标已达成';
+      sub = '当前技能栏与目标完全一致（共 ' + plan.targetCount + ' 个技能）。';
+      listHtml = '<div class="ds-plan-done">目标已达成，无需继续上书。想继续调整可点「填入推荐目标」「以当前技能为目标」或「清空目标」。</div>';
+    } else {
+      canStep = plan.steps.length > 0 && !state.targetSimBusy;
+      canSim = !state.targetSimBusy;
+      title = '推荐上书顺序：还需补 ' + plan.missingCount + ' 个目标技能';
+      sub = '第 1 步是按当前技能栏算出的精确概率；第 2 步起按「最可能顶掉」推演，实际每打一本会自动重算。';
+      listHtml = plan.steps.map(function (st, i) {
+        var isNext = i === 0;
+        var odds = st.topOutcomes.map(function (o) {
+          return esc(o.name) + ' ' + fmtPct(o.probability);
+        }).join(' · ');
+        if (st.pTargetSpecial > 0.0005) odds += ' · 伤及目标特殊 ' + fmtPct(st.pTargetSpecial);
+        return '<div class="ds-plan-step is-' + st.riskLevel + (isNext ? ' is-next' : '') + '">'
+          + '<div class="ds-plan-step-head">'
+          + '<span class="ds-plan-step-no">' + st.index + '</span>'
+          + '<span class="ds-plan-book is-' + st.addedKind + '">' + esc(st.addedName) + '</span>'
+          + '<span class="ds-plan-tag' + (isNext ? ' is-next' : '') + '">' + (isNext ? '下一步' : '推演') + '</span>'
+          + '<span class="ds-plan-risk is-' + st.riskLevel + '">' + RISK_TEXT[st.riskLevel] + '</span>'
+          + '<span class="ds-plan-proj">预计顶掉 <b>' + esc(st.projectedRemovedName) + '</b> ' + fmtPct(st.projectedProb) + '</span>'
+          + '</div>'
+          + '<div class="ds-plan-reason">' + esc(st.reason) + '</div>'
+          + '<div class="ds-plan-odds">可能结果：' + odds + '</div>'
+          + '</div>';
+      }).join('');
+      if (!plan.steps.length) {
+        listHtml = '<div class="ds-plan-done is-warn">当前目标暂时找不到可行的上书步骤，请调整目标技能或检查提示。</div>';
+      } else if (plan.steps.length < plan.missingCount) {
+        listHtml += '<div class="ds-plan-tail">以上 ' + plan.steps.length + ' 步为推演结果，先按下一步执行后会按实际技能栏继续重算。</div>';
+      }
+    }
+
+    els.targetPlanTitle.textContent = title;
+    els.targetPlanSub.textContent = sub;
+    els.targetPlanList.innerHTML = listHtml;
+    els.targetStepBtn.disabled = !canStep;
+    els.targetSimBtn.disabled = !canSim;
+    els.targetSimBtn.textContent = state.targetSimBusy ? '模拟中…' : '模拟 100 次';
+    renderTargetSim();
+  }
+
   function renderRules() {
     var c = E.CONFIG;
     els.ruleSummary.innerHTML = '<ol>'
@@ -699,7 +1115,7 @@
     els.bookGrid.addEventListener('click', function (e) {
       var btn = findClosest(e, 'button[data-book]');
       if (!btn || btn.disabled) return;
-      applyBook(btn.getAttribute('data-book'));
+      openPreview(btn.getAttribute('data-book'));
     });
 
     els.presetList.addEventListener('click', function (e) {
@@ -731,6 +1147,46 @@
       renderBuilderPool();
     });
     els.batchRunBtn.addEventListener('click', runBatch);
+
+    els.previewConfirmBtn.addEventListener('click', confirmPreview);
+    els.previewCancelBtn.addEventListener('click', closePreview);
+    els.previewCloseBtn.addEventListener('click', closePreview);
+    els.previewModal.addEventListener('click', function (e) {
+      var closer = findClosest(e, '[data-preview-close]');
+      if (closer) closePreview();
+    });
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Escape' || e.keyCode === 27) && els.previewModal && !els.previewModal.hidden) closePreview();
+    });
+
+    els.targetFillBtn.addEventListener('click', fillRecommendedTarget);
+    els.targetCurrentBtn.addEventListener('click', useCurrentAsTarget);
+    els.targetClearBtn.addEventListener('click', clearTarget);
+    els.targetStepBtn.addEventListener('click', applyNextPlanStep);
+    els.targetSimBtn.addEventListener('click', runTargetSim);
+    els.targetSelected.addEventListener('click', function (e) {
+      var btn = findClosest(e, '[data-tremove]');
+      if (!btn) return;
+      toggleTargetSkill(btn.getAttribute('data-tremove'));
+    });
+    els.targetPool.addEventListener('click', function (e) {
+      var btn = findClosest(e, '[data-tadd]');
+      if (!btn || btn.disabled) return;
+      toggleTargetSkill(btn.getAttribute('data-tadd'));
+    });
+    els.targetSearch.addEventListener('input', function () {
+      state.targetSearch = this.value || '';
+      renderTargetPool();
+    });
+    els.targetKinds.addEventListener('click', function (e) {
+      var btn = findClosest(e, '[data-tkind]');
+      if (!btn) return;
+      var kind = btn.getAttribute('data-tkind');
+      if (!kind || kind === state.targetKind) return;
+      state.targetKind = kind;
+      renderTargetKinds();
+      renderTargetPool();
+    });
   }
 
   renderBookTabs();

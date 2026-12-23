@@ -76,8 +76,45 @@
               <input id="bookSearch" class="ds-input ds-book-search" type="text" maxlength="20"
                 placeholder="搜索兽诀名称，如：高强 / 法连 / 飞行" autocomplete="off">
             </div>
-            <div class="ds-book-tip">带「→ 顶 XX」表示场上存在对应冲突技能，命中冲突时直接顶掉目标；标「慎」的是高风险冲突或特殊绑定风险；灰色「已有」表示当前胚子已经拥有该技能。</div>
+            <div class="ds-book-tip">点击兽诀会先弹出「掉书概率预览」，确认后才真正打上；带「→ 顶 XX」表示场上存在对应冲突技能，命中冲突时直接顶掉目标；标「慎」的是高风险冲突或特殊绑定风险；右上角「目标 / 下一步」对应下方目标规划；灰色「已有」表示当前胚子已经拥有该技能。</div>
             <div id="bookGrid" class="ds-book-grid"></div>
+          </section>
+
+          <section id="targetPanel" class="ws-panel ds-target-panel">
+            <div class="ws-panel-head">
+              <h2>目标打书规划（想打成什么样）</h2>
+              <span id="targetBadge" class="ws-badge">目标 0 / 0</span>
+            </div>
+            <div class="ds-target-intro">先定下最终要保留的技能（数量与当前胚子相同），系统会结合当前技能的位置、冲突与前后排，给出后面逐本上书的先后顺序；每打一本都会按最新技能栏重新规划。</div>
+            <div class="ds-target-toolbar">
+              <button id="targetFillBtn" class="ws-btn" type="button" title="按当前胚子一键生成推荐全红目标">填入推荐目标</button>
+              <button id="targetCurrentBtn" class="ws-btn" type="button" title="把当前技能栏直接设为目标（即视为已达成）">以当前技能为目标</button>
+              <button id="targetClearBtn" class="ws-btn" type="button" title="清空已选目标技能">清空目标</button>
+            </div>
+            <div id="targetSelected" class="ds-chips"></div>
+            <div id="targetError" class="ds-target-msg is-error" hidden></div>
+            <div id="targetWarn" class="ds-target-msg is-warn" hidden></div>
+            <details class="ds-details ds-target-details">
+              <summary>修改目标技能（需与胚子技能数相同）</summary>
+              <div class="ds-builder-help">点击下方技能加入或移出目标；当前已有的记为「保留」，还需要打上去的记为「待打」。特殊技能只能用胚子已有的，不能靠兽诀打入。</div>
+              <div class="ds-builder-toolbar">
+                <input id="targetSearch" class="ds-input" type="text" maxlength="20" placeholder="搜索目标技能，如：高敏 / 法暴 / 防御" autocomplete="off">
+              </div>
+              <div id="targetKinds" class="ds-tabs ds-tabs-sm ds-builder-kinds"></div>
+              <div id="targetPool" class="ds-pool ds-target-pool"></div>
+            </details>
+            <div class="ds-target-plan-head">
+              <div class="ds-target-plan-info">
+                <div id="targetPlanTitle" class="ds-target-plan-title">还没有设置目标技能</div>
+                <div id="targetPlanSub" class="ds-target-plan-sub"></div>
+              </div>
+              <div class="ds-target-plan-actions">
+                <button id="targetStepBtn" class="ws-btn primary" type="button" disabled>按计划打下一本</button>
+                <button id="targetSimBtn" class="ws-btn" type="button" disabled>模拟 100 次</button>
+              </div>
+            </div>
+            <div id="targetPlanList" class="ds-plan-list"></div>
+            <div id="targetSimResult" class="ds-batch-result"></div>
           </section>
         </div>
 
@@ -90,7 +127,7 @@
             <div id="presetList" class="ds-presets"></div>
             <details id="builderDetails" class="ds-details ds-builder">
               <summary>自定义胚子（添加 / 移除技能）</summary>
-              <div class="ds-builder-help">点击已选技能可移除；点击下方技能库可添加或移除，最多 16 个。修改胚子会重置本局记录。</div>
+              <div class="ds-builder-help">点击已选技能可移除；点击下方技能库可添加或移除，最多 16 个。修改胚子会重置本局记录，并按新胚子重新填入推荐目标。</div>
               <div id="builderSelected" class="ds-chips"></div>
               <div class="ds-builder-toolbar">
                 <input id="builderSearch" class="ds-input" type="text" maxlength="20"
@@ -167,6 +204,28 @@
     </main>
 
     <div id="toast" class="ws-toast" hidden></div>
+
+    <div id="previewModal" class="ds-modal" hidden role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+      <div class="ds-modal-backdrop" data-preview-close></div>
+      <div class="ds-modal-sheet" role="document">
+        <div class="ds-modal-head">
+          <div class="ds-modal-head-text">
+            <div id="previewTitle" class="ds-modal-title">打书预览</div>
+            <div id="previewSub" class="ds-modal-sub"></div>
+          </div>
+          <button id="previewCloseBtn" class="ds-modal-x" type="button" aria-label="关闭预览">×</button>
+        </div>
+        <div id="previewRiskBar" class="ds-preview-risk"></div>
+        <div id="previewSummary" class="ds-preview-summary"></div>
+        <div class="ds-preview-label">可能被顶掉的技能（按概率从高到低，每次只顶掉 1 个）</div>
+        <div id="previewOutcomes" class="ds-preview-outcomes"></div>
+        <div id="previewNote" class="ds-preview-note"></div>
+        <div class="ds-modal-actions">
+          <button id="previewCancelBtn" class="ws-btn" type="button">取消</button>
+          <button id="previewConfirmBtn" class="ws-btn primary" type="button">确认打上这本书</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="dashu-data.js"></script>
